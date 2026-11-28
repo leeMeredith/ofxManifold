@@ -922,7 +922,7 @@ void ofApp::keyPressed(int key) {
         const int  dir  = (key == '6' || key == '^') ? +1 : -1;
         const bool fine = (key == '%' || key == '^');
         act("shape", [&, dir, fine](Model& m) {
-            return m.shapeLevel(selection, dir, fine); });
+            return m.shapeLevel(selection, dir, fine, grid); });
         return;
     }
     if (id == "unshape") {

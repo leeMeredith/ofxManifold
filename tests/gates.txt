@@ -3355,13 +3355,13 @@ replace:                               mv.second);
 
 gate: 5d: nodes brought in about their columns' centre
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
-find:     for (NodeID id : sel.nodes()) centre += placeOf(id) / float(sel.size());
-replace:     for (NodeID id : sel.nodes()) centre += manifold_.node(id).position / float(sel.size());
+find:     for (NodeID id : ids) centre += placeOf(id) / float(ids.size());
+replace:     for (NodeID id : ids) centre += manifold_.node(id).position / float(ids.size());
 
 gate: 5d: in does not undo out
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
-find:     const float by = direction > 0 ? step : 1.0f / step;
-replace:     const float by = direction > 0 ? step : 2.0f - step;
+find:         by = direction > 0 ? step : 1.0f / step;
+replace:         by = direction > 0 ? step : 2.0f - step;
 
 gate: 5d: the fine step is the coarse one
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
@@ -3448,4 +3448,71 @@ gate: 5f: a shaped level position past the ends is held
 file: src/core/ofxManifoldLevels.h
 find:             return positionAt(head.weights, z, extrapolate);
 replace:             return positionAt(head.weights, z, false);
+
+# ---- round 3B-5h: a shaped level stays on the map, and on the grid ----
+
+gate: 5h: the map has no left edge
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     return p.x >= -e && p.x <= 1.0f + e && p.y >= -e && p.y <= 1.0f + e;
+replace:     return p.x >= -9.0f && p.x <= 1.0f + e && p.y >= -e && p.y <= 1.0f + e;
+
+gate: 5h: the map has no right edge
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     return p.x >= -e && p.x <= 1.0f + e && p.y >= -e && p.y <= 1.0f + e;
+replace:     return p.x >= -e && p.x <= 9.0f && p.y >= -e && p.y <= 1.0f + e;
+
+gate: 5h: the map has no near edge
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     return p.x >= -e && p.x <= 1.0f + e && p.y >= -e && p.y <= 1.0f + e;
+replace:     return p.x >= -e && p.x <= 1.0f + e && p.y >= -9.0f && p.y <= 1.0f + e;
+
+gate: 5h: the map has no far edge
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     return p.x >= -e && p.x <= 1.0f + e && p.y >= -e && p.y <= 1.0f + e;
+replace:     return p.x >= -e && p.x <= 1.0f + e && p.y >= -e && p.y <= 9.0f;
+
+gate: 5h: a level brought out past the map
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:         if (!onTheMap(to[i])) {
+replace:         if (false) {
+
+gate: 5h: a node moved off the map
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:             if (onTheMap(was) && !onTheMap(was + by)) {
+replace:             if (false) {
+
+gate: 5h: this level only is held to every level's edge
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:             if (thisLevelOnly_ && k != level_) continue;
+replace:             if (false) continue;
+
+gate: 5h: in on the grid goes out
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:         by = (far + (direction > 0 ? step : -step)) / far;
+replace:         by = (far + step) / far;
+
+gate: 5h: on the grid nothing snaps
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:             q = snapped.point;
+replace:             (void)snapped.point;
+
+gate: 5h: two nodes on one grid point
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:                 if (where[i] == where[j]) {
+replace:                 if (false) {
+
+gate: 5h: a node brought onto another
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:                 if (glm::distance(placeOf(other), to[i]) < 1e-4f) {
+replace:                 if (false) {
+
+gate: 5h: in on the grid with no room
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:         if (direction < 0 && far <= step * 1.0001f) {
+replace:         if (false) {
+
+gate: 5h: a grid on is treated as free
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     const bool gridded = grid.mode() != GridMode::Free;
+replace:     const bool gridded = false;
 

@@ -195,6 +195,8 @@ public:
                                 bool triangles) const;
 
     // Move nodes as ONE operation, all or nothing (setNodePositions).
+    // No node's place may leave the map (round 3B-5h): a move that would
+    // carry one off it, on any level, is refused whole.
     // Each pair is a node and where it should be ON THE CURRENT LEVEL. With
     // "this level only" off, its column moves -- every level's copy with it,
     // each as far off its column as it was. On (round 3B-5d), only its place
@@ -214,9 +216,18 @@ public:
         return map_.levels().place(manifold_, level_, n);
     }
     // The selected nodes on the current level brought in toward (-1) or out
-    // from (+1) their own centre there, 5% a step (1% fine): out and in undo
-    // each other exactly. Two or more nodes.
-    Result shapeLevel(const Selection& sel, int direction, bool fine);
+    // from (+1) their own centre there. Two or more nodes.
+    //   The grid free: 5% a step (1% fine); out and in undo each other
+    //   exactly.
+    //   A grid on (round 3B-5h): by the grid -- far enough that the node
+    //   farthest from the centre moves one grid step, the rest in
+    //   proportion, and every node then on the grid point nearest where
+    //   that puts it. Refused if two would land on one point, or on a point
+    //   another node of this level has.
+    // Refused, nothing moved, if any node would leave the map -- 0 to 1 each
+    // way, the edge a node is placed within -- or a slice would break.
+    Result shapeLevel(const Selection& sel, int direction, bool fine,
+                      const Grid& grid);
     // The selected nodes on the current level back over their columns.
     Result unshape(const Selection& sel);
     // The current level's own plan (round 3B-5e): the floor plan with every

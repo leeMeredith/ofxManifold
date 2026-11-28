@@ -972,18 +972,79 @@ Result Model::toggleThisLevel() {
     return r;
 }
 
-Result Model::shapeLevel(const Selection& sel, int direction, bool fine) {
+// Is a place on the map? The edge a node is placed within (Model::place).
+static bool onTheMap(glm::vec2 p) {
+    const float e = 1e-6f;
+    return p.x >= -e && p.x <= 1.0f + e && p.y >= -e && p.y <= 1.0f + e;
+}
+
+Result Model::shapeLevel(const Selection& sel, int direction, bool fine,
+                         const Grid& grid) {
     if (sel.size() < 2) {
         return refusal("select two or more nodes to bring in or out", 2.5f);
     }
+    const bool gridded = grid.mode() != GridMode::Free;
+    // In NodeID order, so what is said does not depend on the order picked.
+    std::vector<NodeID> ids(sel.nodes().begin(), sel.nodes().end());
+    std::sort(ids.begin(), ids.end());
     glm::vec2 centre(0.0f);
-    for (NodeID id : sel.nodes()) centre += placeOf(id) / float(sel.size());
-    const float step = fine ? 1.01f : 1.05f;
-    const float by = direction > 0 ? step : 1.0f / step;
+    for (NodeID id : ids) centre += placeOf(id) / float(ids.size());
+    float by = 1.0f;
+    if (gridded) {
+        // The farthest node moves one grid step; the rest in proportion.
+        float far = 0.0f;
+        for (NodeID id : ids) far = std::max(far, glm::distance(placeOf(id), centre));
+        const float step = float(grid.spacing());
+        if (direction < 0 && far <= step * 1.0001f) {
+            return refusal("refused: no room to come in a grid step", 2.5f);
+        }
+        by = (far + (direction > 0 ? step : -step)) / far;
+    } else {
+        const float step = fine ? 1.01f : 1.05f;
+        by = direction > 0 ? step : 1.0f / step;
+    }
+    std::vector<glm::vec2> to;
+    std::vector<GridAddress> where;
+    for (NodeID id : ids) {
+        glm::vec2 q = centre + (placeOf(id) - centre) * by;
+        GridAddress addr;
+        if (gridded) {
+            const SnapResult snapped = grid.snap(q);
+            q = snapped.point;
+            addr = snapped.address;
+        }
+        to.push_back(q);
+        where.push_back(addr);
+    }
+    if (gridded) {
+        for (std::size_t i = 0; i < ids.size(); ++i) {
+            for (std::size_t j = i + 1; j < ids.size(); ++j) {
+                if (where[i] == where[j]) {
+                    return refusal("refused: " + manifold_.node(ids[i]).name
+                                   + " and " + manifold_.node(ids[j]).name
+                                   + " would land on one grid point", 3.0f);
+                }
+            }
+        }
+        for (NodeID other = 0; other < manifold_.nodeCount(); ++other) {
+            if (sel.contains(other)) continue;
+            for (std::size_t i = 0; i < ids.size(); ++i) {
+                if (glm::distance(placeOf(other), to[i]) < 1e-4f) {
+                    return refusal("refused: " + manifold_.node(ids[i]).name
+                                   + " would land on "
+                                   + manifold_.node(other).name, 3.0f);
+                }
+            }
+        }
+    }
     std::vector<std::pair<NodeID, glm::vec2>> offs;
-    for (NodeID id : sel.nodes()) {
-        const glm::vec2 to = centre + (placeOf(id) - centre) * by;
-        offs.emplace_back(id, to - manifold_.node(id).position);
+    for (std::size_t i = 0; i < ids.size(); ++i) {
+        if (!onTheMap(to[i])) {
+            return refusal("refused: " + manifold_.node(ids[i]).name
+                           + " would leave the map on level "
+                           + std::to_string(level_ + 1), 3.0f);
+        }
+        offs.emplace_back(ids[i], to[i] - manifold_.node(ids[i]).position);
     }
     Levels::SliceFault why;
     if (!map_.setOffsets(manifold_, level_, offs, &why)) {
@@ -992,7 +1053,7 @@ Result Model::shapeLevel(const Selection& sel, int direction, bool fine) {
     return changed("level " + std::to_string(level_ + 1) + ": "
                    + plural(sel.size(), " node", " nodes")
                    + (direction > 0 ? " out " : " in ")
-                   + (fine ? "1%" : "5%"), 2.0f);
+                   + (gridded ? "a grid step" : fine ? "1%" : "5%"), 2.0f);
 }
 
 Result Model::unshape(const Selection& sel) {
@@ -1015,6 +1076,22 @@ Result Model::unshape(const Selection& sel) {
 }
 
 Result Model::move(const std::vector<std::pair<NodeID, glm::vec2>>& moves) {
+    // No node's place may leave the map (3B-5h): on the current level alone,
+    // where it is put; its column moved, where that carries it on every
+    // level. A node already off the map may be brought back.
+    for (const auto& mv : moves) {
+        if (mv.first >= manifold_.nodeCount()) continue;
+        const glm::vec2 by = mv.second - placeOf(mv.first);
+        for (LevelID k = 0; k < map_.count(); ++k) {
+            if (thisLevelOnly_ && k != level_) continue;
+            const glm::vec2 was = map_.levels().place(manifold_, k, mv.first);
+            if (onTheMap(was) && !onTheMap(was + by)) {
+                return refusal("move refused: " + manifold_.node(mv.first).name
+                               + " would leave the map on level "
+                               + std::to_string(k + 1), 2.0f);
+            }
+        }
+    }
     // On the current level alone: each node's offset from its column.
     if (thisLevelOnly_) {
         std::vector<std::pair<NodeID, glm::vec2>> offs;

@@ -315,8 +315,11 @@ itself.
 
 A map can have **levels**: the same floor plan at several heights, for a 3D
 map. **A level can have a shape of its own** (round 3B-5): `a` then `6`
-brings a whole level out from its centre and `5` in, 5% a press (shift 1%),
-for a stadium's tiers, a funnel or an hourglass; `t` turns "this level only"
+brings a whole level out from its centre and `5` in -- by the grid when one
+is on, the farthest node a grid step and every node onto a grid point; 5% a
+press (shift 1%) with the grid free -- for a stadium's tiers, a funnel or
+an hourglass; a level stays on the map, a press or drag that would carry
+any node past its edge refused whole; `t` turns "this level only"
 on, and a dragged node then moves on the current level alone, off its
 column; `x` puts the selected nodes back over their columns. The map draws
 the current level in its own shape, the others faint beneath; the player
@@ -405,7 +408,7 @@ Vectors are classed by where their authority comes from:
 | `CROSS` | an independent implementation | the two disagree |
 | `SPEC` | a rule we invented | we are inconsistent with ourselves |
 
-1413 vectors across seventeen suites, plus 647 mutation gates that introduce known
+1416 vectors across seventeen suites, plus 660 mutation gates that introduce known
 faults and require each to be caught — because a suite that has never gone red
 is an assertion rather than a check. Each gate runs only the suites that compile
 the file it mutates, found by asking the compiler (`tests/gate.py`): a suite

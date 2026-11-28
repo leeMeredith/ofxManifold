@@ -201,7 +201,9 @@ std::vector<KeyGroup> keyMap(const KeyContext& ctx) {
         entry("thislevel", "t",
               std::string("this level only ") + (m.thisLevelOnly() ? "on" : "off"),
               !drag, dragging),
-        entry("shape", "5 6", "bring in / out here 5% (shift 1%)",
+        entry("shape", "5 6",
+              gridOn ? "bring in / out here a grid step"
+                     : "bring in / out here 5% (shift 1%)",
               !drag && sel.size() >= 2,
               unlessDrag("select two or more nodes to bring in or out")),
         entry("unshape", "x", "back over their columns",

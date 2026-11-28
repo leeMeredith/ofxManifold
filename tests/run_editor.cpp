@@ -404,7 +404,7 @@ int main(int argc, char** argv) {
             else if (lastOp == "thislevel") op = [&](Model& m) { return m.toggleThisLevel(); };
             else if (lastOp == "shape") {
                 int dir, fine; in >> dir >> fine;
-                op = [&, dir, fine](Model& m) { return m.shapeLevel(sel, dir, fine != 0); };
+                op = [&, dir, fine](Model& m) { return m.shapeLevel(sel, dir, fine != 0, grid); };
             }
             else if (lastOp == "unshape") op = [&](Model& m) { return m.unshape(sel); };
             else if (lastOp == "move") {

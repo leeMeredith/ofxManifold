@@ -3586,6 +3586,85 @@ cross or a fold that comes and goes between two of nine slices is not seen
 (3B-5d); followers and points moved from outside are held to "on some
 level" (3B-5f).
 
+### 3B-5h plan: a shaped level stays on the map, and on the grid (spec)
+
+Lee, 2026-11-28, after shaping a map: `6` can be pressed until the level is
+larger than the viewing area; a level should stay within the map. And the
+growth should snap to the grid, unless the grid is free (`1`), as placing
+does.
+
+**What there is.** A node is placed only on the map -- x and y from 0 to 1
+-- snapped to the grid, and never on a spot another node has. `5` and `6`
+check none of that: they scale by 5% and stop only when a region breaks.
+A node dragged with "this level only" on is snapped as any drag is, but
+may also be let go past the map's edge.
+
+**On the map.** No node's place, on any level, may leave the map: 0 to 1
+each way. `5` `6`, a drag with "this level only" on, and a column moved
+(every level's copy goes with it) are refused if any would -- "refused:
+n3 would leave the map on level 2" -- and nothing moves. (A file already
+saved with a place off the map: question 4.)
+
+**On the grid.** With a grid on, `5` and `6` move by the grid, not by 5%:
+the selected nodes go out, or in, about their own centre far enough that
+the one farthest from the centre moves one grid step, and every node then
+lands on the grid point nearest where that puts it. Refused, nothing
+moved, if two would land on one point, or on a point another node of that
+level has. Shift: the same (a grid has no finer step). With the grid free
+(`1`), 5% and shift 1%, as now.
+
+**Tested by**: the editor's scripts -- a level grown to the edge and
+refused there, on each grid; a group on the square, triangle and polar
+grids landing on grid points; two nodes that would share a point; free,
+as now; a column move that would carry an upper level off the map; a file
+saved off the map opened -- and gates on each.
+
+##### Open questions, with recommendations
+
+1. **The map's edge**: *recommended: 0 to 1 each way, the same edge
+   placing a node has.* A level can then only be as wide as the map: to
+   make a wide top, lay out the floor plan small and grow the levels above
+   it, or lay it out wide and bring the lower levels in with `5`.
+2. **With a grid on, how far is one press?** *Recommended: the farthest
+   selected node moves one grid step, the rest in proportion, each then
+   snapped* -- a ring on the polar grid moves one ring; a square on the
+   square grid one cell.
+3. **Nodes already off the grid** (placed free, then a grid turned on):
+   *recommended: they snap on the first press*, as a dragged node does.
+4. **A map already saved wider than the map** (made since 3B-5d):
+   *recommended: it opens, with a line saying which level is off the map,
+   and `5` brings it back* -- refusing it would lose the work.
+5. **The player**: *recommended: nothing to do* -- it only reads.
+
+### 3B-5h: a shaped level stays on the map, and on the grid
+
+Built 2026-11-28. Lee's answers, 2026-11-28: (1) yes -- and all or nothing:
+the moment the first node would reach past the wall the whole press is
+refused, so the rest never go on and bend the shape against it; (2) yes;
+(3) nodes placed free stay where they are until they are selected and
+moved, and then snap if there is a grid; (4) no map wider than the map has
+been saved, so there is nothing to open.
+
+- **On the map.** No node's place may leave the map, 0 to 1 each way:
+  `5` `6` are refused whole -- "refused: n0 would leave the map on level
+  2" -- and so is a move, on this level alone or by its column (where the
+  column would carry any level's copy off). A node already off the map may
+  be brought back. This holds for every move, shaped map or not; no
+  earlier script moved a node off the map.
+- **On the grid.** With a grid on, `5` `6` go far enough that the selected
+  node farthest from the centre moves one grid step, the rest in
+  proportion, and each lands on its nearest grid point; shift the same.
+  Refused: two that would land on one point, one that would land on
+  another node of the level, and in with no room left. Only the selected
+  nodes move, so nodes placed free stay until they are. The grid free: 5%
+  and 1%, as before. The panel says which.
+- *Question 4* needed nothing: no file is refused for being off the map.
+- **Checked**: three scripts -- `shape_on_the_map` (each of the map's four
+  edges on its own), `shape_on_the_grid`, `shape_on_the_polar_grid` -- and
+  `shape_sound` moved onto the map: 81 scripts, 1099 steps; 1416 vectors.
+  13 gates: 660, each caught; three older gates' anchors moved with the
+  code and were mended and run again.
+
 ## Answered
 
 All as recommended (2026-11-03): the rig is copied into each map; a ring is
@@ -3641,6 +3720,7 @@ the slice that builds the feature, before any file of the new kind exists.
 | **3B-5e** | The editor's views: the map as the current level's own plan, other levels faint, the 3D view, picking and dragging, listening through the slice | the drawing recorded and compared, 2 gates |
 | **3B-5f** | The player on a shaped map: each point through the slice it is in; heights past the ends; drawing by level | 12 vectors, 4 gates, the player's drawing recorded and compared |
 | **3B-5g** | Outputs on a wider level placed past the floor plan's edge, through the room; the tutorial and docs | 3 room vectors, 2 live checks, broken by hand |
+| **3B-5h** | A shaped level stays on the map (refused whole at the edge) and moves by the grid when one is on | three editor scripts, 13 gates |
 
 A slice that adds a `.cpp` file says so, and a Project Generator Update comes
 before the build.

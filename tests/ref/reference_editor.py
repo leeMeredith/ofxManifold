@@ -128,24 +128,63 @@ class Editor:
                 f"{self.cur + 1} alone" if self.this_only
                 else "every level: moving a node moves its whole column")
 
-    def shape_level(self, sel, direction, fine):
+    @staticmethod
+    def on_the_map(q):
+        e = 1e-6
+        return -e <= q[0] <= 1.0 + e and -e <= q[1] <= 1.0 + e
+
+    def shape_level(self, sel, direction, fine, grid):
+        """3B-5h: by 5% (1% fine) with the grid free; with a grid on, far
+        enough that the farthest node moves one grid step, each node then on
+        its nearest grid point. On the map, or refused."""
         if len(sel) < 2:
             return (0, 1, "select two or more nodes to bring in or out")
         k = self.cur
-        at = {n: self.place_of(k, n) for n in sel}
-        cx = sum(q[0] for q in at.values()) / len(sel)
-        cy = sum(q[1] for q in at.values()) / len(sel)
-        step = 1.01 if fine else 1.05
-        by = step if direction > 0 else 1.0 / step
-        offs = {}
+        ids = [n for n in self.names() if n in sel]       # in node order
+        at = {n: self.place_of(k, n) for n in ids}
+        cx = sum(q[0] for q in at.values()) / len(ids)
+        cy = sum(q[1] for q in at.values()) / len(ids)
+        gridded = grid.kind != "FREE"
+        if gridded:
+            far = max(math.dist(q, (cx, cy)) for q in at.values())
+            step = grid.spacing()
+            if direction < 0 and far <= step * 1.0001:
+                return (0, 1, "refused: no room to come in a grid step")
+            by = (far + (step if direction > 0 else -step)) / far
+        else:
+            step = 1.01 if fine else 1.05
+            by = step if direction > 0 else 1.0 / step
+        to, where = {}, {}
         for n, q in at.items():
+            t = (cx + (q[0] - cx) * by, cy + (q[1] - cy) * by)
+            if gridded:
+                t, where[n] = grid.snap(t)
+            to[n] = t
+        if gridded:
+            for i, a in enumerate(ids):
+                for b in ids[i + 1:]:
+                    if where[a] == where[b]:
+                        return (0, 1, f"refused: {a} and {b} would land on "
+                                "one grid point")
+            for other in self.names():
+                if other in sel:
+                    continue
+                for n in ids:
+                    if math.dist(self.place_of(k, other), to[n]) < 1e-4:
+                        return (0, 1, f"refused: {n} would land on {other}")
+        offs = {}
+        for n in ids:
+            if not self.on_the_map(to[n]):
+                return (0, 1, f"refused: {n} would leave the map on level "
+                        f"{k + 1}")
             x, y = self.pos(n)
-            offs[n] = (cx + (q[0] - cx) * by - x, cy + (q[1] - cy) * by - y)
+            offs[n] = (to[n][0] - x, to[n][1] - y)
         bad = self.set_offs(k, offs)
         if bad is not None:
             return (0, 1, "refused: " + bad)
+        how = "a grid step" if gridded else ("1%" if fine else "5%")
         return (1, 0, f"level {k + 1}: {len(sel)} nodes "
-                f"{'out' if direction > 0 else 'in'} {'1%' if fine else '5%'}")
+                f"{'out' if direction > 0 else 'in'} {how}")
 
     def unshape(self, sel):
         k = self.cur
@@ -669,6 +708,18 @@ class Editor:
         return sorted(out)
 
     def move(self, name, p):
+        # 3B-5h: no node's place may leave the map -- here, or, its column
+        # moved, on any level. One already off it may be brought back.
+        here = self.place_of(self.cur, name)
+        by = (p[0] - here[0], p[1] - here[1])
+        for k in range(len(self.levels)):
+            if self.this_only and k != self.cur:
+                continue
+            was = self.place_of(k, name)
+            if self.on_the_map(was) and not self.on_the_map(
+                    (was[0] + by[0], was[1] + by[1])):
+                return (0, 1, f"move refused: {name} would leave the map on "
+                        f"level {k + 1}")
         # 3B-5d: where the node should be on the CURRENT level.
         if self.this_only:
             x, y = self.pos(name)
@@ -2149,7 +2200,7 @@ class Script:
             "octahedron": lambda: (e.octahedron(), (1, 0, ""))[1],
             "empty":    lambda: (e.new_empty(), (1, 0, ""))[1],
             "thislevel": e.toggle_this_level,
-            "shape":    lambda: e.shape_level(s, args[0], args[1]),
+            "shape":    lambda: e.shape_level(s, args[0], args[1], self.grid),
             "unshape":  lambda: e.unshape(s),
         }
         # 3B-5d: on a shaped map, a change to heights, levels or regions that
@@ -3332,14 +3383,14 @@ def build_levels(out):
                "level copied in between. A region joined where it would be "
                "turned over on one level is refused. Each refusal leaves "
                "everything as it was")
-    for q in ((0.2, 0.2), (0.8, 0.2), (0.8, 0.8), (0.2, 0.8)):
+    for q in ((0.1, 0.2), (0.4, 0.2), (0.4, 0.8), (0.1, 0.8)):
         t.do("place", q)
     t.select("n0", "n1", "n2"); t.do("join")
     t.select("n0", "n2", "n3"); t.do("join")
     t.do("newlevel", 1)
     t.do("thislevel")
-    for n, q in (("n1", (1.3, 0.2)), ("n2", (1.3, 0.8)),
-                 ("n0", (0.7, 0.2)), ("n3", (0.7, 0.8))):
+    for n, q in (("n1", (0.7, 0.2)), ("n2", (0.7, 0.8)),
+                 ("n0", (0.4, 0.2)), ("n3", (0.4, 0.8))):
         t.do("move", n, q)
     t.do("leveldown")
     t.select("n1", "n2")
@@ -3352,11 +3403,94 @@ def build_levels(out):
     t.do("leveldown"); t.do("newlevel", 1)
     out.append("# two new nodes, one moved across on the top level alone; the")
     out.append("# region they would make with n1 is turned over there")
-    t.do("place", (0.5, 0.05)); t.do("place", (0.65, 0.1))
+    t.do("place", (0.2, 0.05)); t.do("place", (0.3, 0.1))
     t.do("levelup")
-    t.do("move", "n5", (0.9, 0.6))
+    t.do("move", "n5", (0.5, 0.6))
     t.select("n4", "n5", "n1"); t.do("join")
     t.do("thislevel")
+    t.end()
+
+    t = Script(out, "shape_on_the_map",
+               "3B-5h: a shaped level stays on the map and on the grid. No "
+               "node's place may leave the map -- 0 to 1 each way: 6 is "
+               "refused whole once any node would, and so is a drag, on "
+               "this level or by its column. With a grid on, 5 and 6 move "
+               "by the grid: the farthest node one grid step, every node "
+               "then on its nearest grid point; two on one point, or one "
+               "onto another node, is refused. Nodes placed free stay where "
+               "they are until they are brought in or out")
+    out.append("# free: out by 5% until a corner would leave the map")
+    for q in ((0.15, 0.15), (0.85, 0.15), (0.85, 0.85), (0.15, 0.85)):
+        t.do("place", q)
+    t.select("n0", "n1", "n2"); t.do("join")
+    t.select("n0", "n2", "n3"); t.do("join")
+    t.do("newlevel", 1)
+    t.select("n0", "n1", "n2", "n3")
+    for _ in range(8):
+        t.do("shape", 1, False)
+    out.append("# a drag off the map on this level; a column carrying the")
+    out.append("# wider level off it; both refused, and one that stays on")
+    t.do("thislevel")
+    for n, q in (("n2", (1.05, 0.9)), ("n2", (0.9, 1.05)),
+                 ("n0", (-0.05, 0.1)), ("n0", (0.1, -0.05))):
+        t.do("move", n, q)
+    t.do("thislevel")
+    t.do("leveldown")
+    t.do("move", "n2", (0.95, 0.9))
+    t.do("move", "n2", (0.86, 0.86))
+    out.append("# this level only: level 1's n2 moved where the wider level's")
+    out.append("# copy could not follow -- taken, since only this level moves")
+    t.do("thislevel"); t.do("move", "n2", (0.95, 0.9)); t.do("thislevel")
+    t.end()
+
+    t = Script(out, "shape_on_the_grid",
+               "3B-5h: with a grid on, 5 and 6 move by the grid",
+               grid=G.Lattice((0.1, 0.0), (0.0, 0.1)),
+               spec=G.Lattice((0.1, 0.0), (0.0, 0.1)).spec())
+    out.append("# a square of eight nodes on the square grid, two cells out")
+    ring8 = ((0.3, 0.3), (0.5, 0.3), (0.7, 0.3), (0.7, 0.5),
+             (0.7, 0.7), (0.5, 0.7), (0.3, 0.7), (0.3, 0.5))
+    for q in ring8:
+        t.do("place", q)
+    t.do("place", (0.5, 0.5))
+    for a, b in zip(range(8), list(range(1, 8)) + [0]):
+        t.select(f"n{a}", f"n{b}", "n8"); t.do("join")
+    t.do("place", (0.5, 0.2))
+    t.do("newlevel", 1)
+    out.append("# two of them out a step: n1 would land where n9 is")
+    t.select("n1", "n5"); t.do("shape", 1, False)
+    t.select("n9"); t.do("remove")
+    t.select(*[f"n{i}" for i in range(8)])
+    out.append("# out: every node a cell further, on grid points -- shift the")
+    out.append("# same -- three times, to the map's edge; a fourth is refused")
+    t.do("shape", 1, False); t.do("shape", 1, True); t.do("shape", 1, False)
+    t.do("shape", 1, False)
+    out.append("# in four times; a fifth would put two on one grid point")
+    for _ in range(4):
+        t.do("shape", -1, False)
+    t.do("shape", -1, False)
+    out.append("# two neighbours a cell apart: no room to come in")
+    t.select("n0", "n1"); t.do("shape", -1, False)
+    t.do("undo"); t.do("redo")
+    t.places()
+    t.end()
+
+    t = Script(out, "shape_on_the_polar_grid",
+               "3B-5h: on the polar grid a ring moves out and in a ring at a "
+               "time, each node staying on its spoke",
+               grid=G.Polar((0.5, 0.5), 0.1, 8, 0.0),
+               spec=G.Polar((0.5, 0.5), 0.1, 8, 0.0).spec())
+    for j in range(8):
+        ang = j * math.pi / 4
+        t.do("place", (0.5 + 0.2 * math.cos(ang), 0.5 + 0.2 * math.sin(ang)))
+    t.do("place", (0.5, 0.5))
+    for a, b in zip(range(8), list(range(1, 8)) + [0]):
+        t.select(f"n{a}", f"n{b}", "n8"); t.do("join")
+    t.do("newlevel", 1)
+    t.select(*[f"n{i}" for i in range(8)])
+    t.do("shape", 1, False); t.do("shape", 1, False)
+    t.do("shape", -1, False)
+    t.places()
     t.end()
 
     t = Script(out, "speaker_order",

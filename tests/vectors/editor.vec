@@ -2377,106 +2377,457 @@ ENDEDIT
 # 3B-5d: on a shaped map, heights, levels and regions are held sound. The top level is pushed half a map to the right, so the columns lean; a ramp raised under them is taken while it climbs less steeply than they lean, and refused once it would fold the map; so are the top level lowered, and a level copied in between. A region joined where it would be turned over on one level is refused. Each refusal leaves everything as it was
 EDIT shape_sound ANALYTIC
 GRID FREE
-DO place 0.2 0.2
+DO place 0.1 0.2
 EXPECT 1 0 ""
-STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
-DO place 0.8 0.2
+STATE N n0@0.1,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.4 0.2
 EXPECT 1 0 ""
-STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
-DO place 0.8 0.8
+STATE N n0@0.1,0.2 n1@0.4,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO place 0.4 0.8
 EXPECT 1 0 ""
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
-DO place 0.2 0.8
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+DO place 0.1 0.8
 EXPECT 1 0 ""
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1
 SEL only n0
 SEL toggle n1
 SEL toggle n2
 DO join
 EXPECT 1 0 "joined 3 nodes in click order"
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n1,n2 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 | R n0,n1,n2 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1
 SEL only n0
 SEL toggle n2
 SEL toggle n3
 DO join
 EXPECT 1 0 "joined 3 nodes in click order"
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1
 DO newlevel 1
 EXPECT 1 0 "new level 2 of 2, at 0.25, with 4 outputs of its own"
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
 DO thislevel
 EXPECT 0 0 "this level only: moving a node moves it on level 2 alone"
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
-DO move n1 1.3 0.2
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO move n1 0.7 0.2
 EXPECT 1 0 ""
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n1+0.5,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
-DO move n2 1.3 0.8
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n1+0.3,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO move n2 0.7 0.8
 EXPECT 1 0 ""
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n1+0.5,0 n2+0.5,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
-DO move n0 0.7 0.2
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n1+0.3,0 n2+0.3,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO move n0 0.4 0.2
 EXPECT 1 0 ""
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.5,0 n1+0.5,0 n2+0.5,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
-DO move n3 0.7 0.8
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.3,0 n1+0.3,0 n2+0.3,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO move n3 0.4 0.8
 EXPECT 1 0 ""
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.5,0 n1+0.5,0 n2+0.5,0 n3+0.5,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.3,0 n1+0.3,0 n2+0.3,0 n3+0.3,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
 DO leveldown
 EXPECT 0 0 "level 1 of 2, at 0"
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1 | T 1 | V 0 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.5,0 n1+0.5,0 n2+0.5,0 n3+0.5,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1 | T 1 | V 0 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.3,0 n1+0.3,0 n2+0.3,0 n3+0.3,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
 SEL only n1
 SEL toggle n2
 # the ramp: two steps are taken, the third would fold the map
 DO raise 1 0
 EXPECT 1 0 "height +0.05"
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1 | T 1 | V 0 | Z0 0 n1=0.05 n2=0.05 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.5,0 n1+0.5,0 n2+0.5,0 n3+0.5,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1 | T 1 | V 0 | Z0 0 n1=0.05 n2=0.05 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.3,0 n1+0.3,0 n2+0.3,0 n3+0.3,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
 DO raise 1 0
 EXPECT 1 0 "height +0.1"
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1 | T 1 | V 0 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.5,0 n1+0.5,0 n2+0.5,0 n3+0.5,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1 | T 1 | V 0 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.3,0 n1+0.3,0 n2+0.3,0 n3+0.3,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
 DO raise 1 0
 EXPECT 0 1 "refused: between levels 1 and 2 the map would fold over itself"
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1 | T 1 | V 0 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.5,0 n1+0.5,0 n2+0.5,0 n3+0.5,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1 | T 1 | V 0 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.3,0 n1+0.3,0 n2+0.3,0 n3+0.3,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
 # the top level lowered toward the ramp: refused
 DO levelup
 EXPECT 0 0 "level 2 of 2, at 0.25"
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.5,0 n1+0.5,0 n2+0.5,0 n3+0.5,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.3,0 n1+0.3,0 n2+0.3,0 n3+0.3,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
 DO steplevel -1 0
 EXPECT 1 0 "level 2 now starts at 0.2"
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.2 n0+0.5,0 n1+0.5,0 n2+0.5,0 n3+0.5,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.2 n0+0.3,0 n1+0.3,0 n2+0.3,0 n3+0.3,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
 DO steplevel -1 0
 EXPECT 0 1 "refused: between levels 1 and 2 the map would fold over itself"
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.2 n0+0.5,0 n1+0.5,0 n2+0.5,0 n3+0.5,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.2 n0+0.3,0 n1+0.3,0 n2+0.3,0 n3+0.3,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
 DO steplevel 1 0
 EXPECT 1 0 "level 2 now starts at 0.25"
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.5,0 n1+0.5,0 n2+0.5,0 n3+0.5,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.3,0 n1+0.3,0 n2+0.3,0 n3+0.3,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
 # a level copied in between, under the leaning columns
 DO leveldown
 EXPECT 0 0 "level 1 of 2, at 0"
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1 | T 1 | V 0 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.5,0 n1+0.5,0 n2+0.5,0 n3+0.5,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1 | T 1 | V 0 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.3,0 n1+0.3,0 n2+0.3,0 n3+0.3,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
 DO newlevel 1
 EXPECT 0 1 "refused: between levels 2 and 3 the map would fold over itself"
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1 | T 1 | V 0 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.5,0 n1+0.5,0 n2+0.5,0 n3+0.5,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1 | T 1 | V 0 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+0.3,0 n1+0.3,0 n2+0.3,0 n3+0.3,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
 # two new nodes, one moved across on the top level alone; the
 # region they would make with n1 is turned over there
-DO place 0.5 0.05
+DO place 0.2 0.05
 EXPECT 1 0 ""
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 n4@0.5,0.05 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 n4:8:1 n4-2:9:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 | D  | C n0 | S n0 | A 1 | T 1 | V 0 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 | Z1 0.25 n0+0.5,0 n1+0.5,0 n2+0.5,0 n3+0.5,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1
-DO place 0.65 0.1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 n4@0.2,0.05 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 n4:8:1 n4-2:9:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 | D  | C n0 | S n0 | A 1 | T 1 | V 0 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 | Z1 0.25 n0+0.3,0 n1+0.3,0 n2+0.3,0 n3+0.3,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1
+DO place 0.3 0.1
 EXPECT 1 0 ""
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 n4@0.5,0.05 n5@0.65,0.1 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 n4:8:1 n4-2:9:1 n5:10:1 n5-2:11:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 | D  | C n0 | S n0 | A 1 | T 1 | V 0 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 | Z1 0.25 n0+0.5,0 n1+0.5,0 n2+0.5,0 n3+0.5,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 n4@0.2,0.05 n5@0.3,0.1 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 n4:8:1 n4-2:9:1 n5:10:1 n5-2:11:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 | D  | C n0 | S n0 | A 1 | T 1 | V 0 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 | Z1 0.25 n0+0.3,0 n1+0.3,0 n2+0.3,0 n3+0.3,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1
 DO levelup
 EXPECT 0 0 "level 2 of 2, at 0.25"
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 n4@0.5,0.05 n5@0.65,0.1 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 n4:8:1 n4-2:9:1 n5:10:1 n5-2:11:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 | Z1 0.25 n0+0.5,0 n1+0.5,0 n2+0.5,0 n3+0.5,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1
-DO move n5 0.9 0.6
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 n4@0.2,0.05 n5@0.3,0.1 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 n4:8:1 n4-2:9:1 n5:10:1 n5-2:11:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 | Z1 0.25 n0+0.3,0 n1+0.3,0 n2+0.3,0 n3+0.3,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1
+DO move n5 0.5 0.6
 EXPECT 1 0 ""
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 n4@0.5,0.05 n5@0.65,0.1 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 n4:8:1 n4-2:9:1 n5:10:1 n5-2:11:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 | Z1 0.25 n0+0.5,0 n1+0.5,0 n2+0.5,0 n3+0.5,0 n5+0.25,0.5 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 n4@0.2,0.05 n5@0.3,0.1 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 n4:8:1 n4-2:9:1 n5:10:1 n5-2:11:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 | Z1 0.25 n0+0.3,0 n1+0.3,0 n2+0.3,0 n3+0.3,0 n5+0.2,0.5 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1
 SEL only n4
 SEL toggle n5
 SEL toggle n1
 DO join
 EXPECT 0 1 "refused: between levels 1 and 2 a region would turn over"
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 n4@0.5,0.05 n5@0.65,0.1 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 n4:8:1 n4-2:9:1 n5:10:1 n5-2:11:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 | Z1 0.25 n0+0.5,0 n1+0.5,0 n2+0.5,0 n3+0.5,0 n5+0.25,0.5 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 n4@0.2,0.05 n5@0.3,0.1 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 n4:8:1 n4-2:9:1 n5:10:1 n5-2:11:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 | Z1 0.25 n0+0.3,0 n1+0.3,0 n2+0.3,0 n3+0.3,0 n5+0.2,0.5 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1
 DO thislevel
 EXPECT 0 0 "every level: moving a node moves its whole column"
-STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 n4@0.5,0.05 n5@0.65,0.1 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 n4:8:1 n4-2:9:1 n5:10:1 n5-2:11:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 | Z1 0.25 n0+0.5,0 n1+0.5,0 n2+0.5,0 n3+0.5,0 n5+0.25,0.5 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1
+STATE N n0@0.1,0.2 n1@0.4,0.2 n2@0.4,0.8 n3@0.1,0.8 n4@0.2,0.05 n5@0.3,0.1 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 n4:8:1 n4-2:9:1 n5:10:1 n5-2:11:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 n1=0.1 n2=0.1 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 | Z1 0.25 n0+0.3,0 n1+0.3,0 n2+0.3,0 n3+0.3,0 n5+0.2,0.5 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1
+ENDEDIT
+
+# 3B-5h: a shaped level stays on the map and on the grid. No node's place may leave the map -- 0 to 1 each way: 6 is refused whole once any node would, and so is a drag, on this level or by its column. With a grid on, 5 and 6 move by the grid: the farthest node one grid step, every node then on its nearest grid point; two on one point, or one onto another node, is refused. Nodes placed free stay where they are until they are brought in or out
+EDIT shape_on_the_map ANALYTIC
+GRID FREE
+# free: out by 5% until a corner would leave the map
+DO place 0.15 0.15
+EXPECT 1 0 ""
+STATE N n0@0.15,0.15 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.85 0.15
+EXPECT 1 0 ""
+STATE N n0@0.15,0.15 n1@0.85,0.15 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO place 0.85 0.85
+EXPECT 1 0 ""
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+DO place 0.15 0.85
+EXPECT 1 0 ""
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R  | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1
+SEL only n0
+SEL toggle n1
+SEL toggle n2
+DO join
+EXPECT 1 0 "joined 3 nodes in click order"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1
+SEL only n0
+SEL toggle n2
+SEL toggle n3
+DO join
+EXPECT 1 0 "joined 3 nodes in click order"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1
+DO newlevel 1
+EXPECT 1 0 "new level 2 of 2, at 0.25, with 4 outputs of its own"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+SEL only n0
+SEL toggle n1
+SEL toggle n2
+SEL toggle n3
+DO shape 1 0
+EXPECT 1 0 "level 2: 4 nodes out 5%"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.0175,-0.0175 n1+0.0175,-0.0175 n2+0.0175,0.0175 n3+-0.0175,0.0175 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO shape 1 0
+EXPECT 1 0 "level 2: 4 nodes out 5%"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.035875,-0.035875 n1+0.035875,-0.035875 n2+0.035875,0.035875 n3+-0.035875,0.035875 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO shape 1 0
+EXPECT 1 0 "level 2: 4 nodes out 5%"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.0551688,-0.0551688 n1+0.0551687,-0.0551688 n2+0.0551687,0.0551687 n3+-0.0551688,0.0551687 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO shape 1 0
+EXPECT 1 0 "level 2: 4 nodes out 5%"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.0754272,-0.0754272 n1+0.0754272,-0.0754272 n2+0.0754272,0.0754272 n3+-0.0754272,0.0754272 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO shape 1 0
+EXPECT 1 0 "level 2: 4 nodes out 5%"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.0966985,-0.0966985 n1+0.0966985,-0.0966985 n2+0.0966985,0.0966985 n3+-0.0966985,0.0966985 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO shape 1 0
+EXPECT 1 0 "level 2: 4 nodes out 5%"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.119033,-0.119033 n1+0.119033,-0.119033 n2+0.119033,0.119033 n3+-0.119033,0.119033 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO shape 1 0
+EXPECT 1 0 "level 2: 4 nodes out 5%"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.142485,-0.142485 n1+0.142485,-0.142485 n2+0.142485,0.142485 n3+-0.142485,0.142485 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO shape 1 0
+EXPECT 0 1 "refused: n0 would leave the map on level 2"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.142485,-0.142485 n1+0.142485,-0.142485 n2+0.142485,0.142485 n3+-0.142485,0.142485 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+# a drag off the map on this level; a column carrying the
+# wider level off it; both refused, and one that stays on
+DO thislevel
+EXPECT 0 0 "this level only: moving a node moves it on level 2 alone"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.142485,-0.142485 n1+0.142485,-0.142485 n2+0.142485,0.142485 n3+-0.142485,0.142485 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO move n2 1.05 0.9
+EXPECT 0 1 "move refused: n2 would leave the map on level 2"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.142485,-0.142485 n1+0.142485,-0.142485 n2+0.142485,0.142485 n3+-0.142485,0.142485 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO move n2 0.9 1.05
+EXPECT 0 1 "move refused: n2 would leave the map on level 2"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.142485,-0.142485 n1+0.142485,-0.142485 n2+0.142485,0.142485 n3+-0.142485,0.142485 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO move n0 -0.05 0.1
+EXPECT 0 1 "move refused: n0 would leave the map on level 2"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.142485,-0.142485 n1+0.142485,-0.142485 n2+0.142485,0.142485 n3+-0.142485,0.142485 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO move n0 0.1 -0.05
+EXPECT 0 1 "move refused: n0 would leave the map on level 2"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | T 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.142485,-0.142485 n1+0.142485,-0.142485 n2+0.142485,0.142485 n3+-0.142485,0.142485 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO thislevel
+EXPECT 0 0 "every level: moving a node moves its whole column"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.142485,-0.142485 n1+0.142485,-0.142485 n2+0.142485,0.142485 n3+-0.142485,0.142485 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO leveldown
+EXPECT 0 0 "level 1 of 2, at 0"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1 | V 0 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.142485,-0.142485 n1+0.142485,-0.142485 n2+0.142485,0.142485 n3+-0.142485,0.142485 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO move n2 0.95 0.9
+EXPECT 0 1 "move refused: n2 would leave the map on level 2"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1 | V 0 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.142485,-0.142485 n1+0.142485,-0.142485 n2+0.142485,0.142485 n3+-0.142485,0.142485 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO move n2 0.86 0.86
+EXPECT 0 1 "move refused: n2 would leave the map on level 2"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1 | V 0 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.142485,-0.142485 n1+0.142485,-0.142485 n2+0.142485,0.142485 n3+-0.142485,0.142485 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+# this level only: level 1's n2 moved where the wider level's
+# copy could not follow -- taken, since only this level moves
+DO thislevel
+EXPECT 0 0 "this level only: moving a node moves it on level 1 alone"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1 | T 1 | V 0 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.142485,-0.142485 n1+0.142485,-0.142485 n2+0.142485,0.142485 n3+-0.142485,0.142485 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO move n2 0.95 0.9
+EXPECT 1 0 ""
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1 | T 1 | V 0 | Z0 0 n2+0.1,0.05 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.142485,-0.142485 n1+0.142485,-0.142485 n2+0.142485,0.142485 n3+-0.142485,0.142485 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+DO thislevel
+EXPECT 0 0 "every level: moving a node moves its whole column"
+STATE N n0@0.15,0.15 n1@0.85,0.15 n2@0.85,0.85 n3@0.15,0.85 | R n0,n1,n2 n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 n3-2:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1 | V 0 | Z0 0 n2+0.1,0.05 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | Z1 0.25 n0+-0.142485,-0.142485 n1+0.142485,-0.142485 n2+0.142485,0.142485 n3+-0.142485,0.142485 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1
+ENDEDIT
+
+# 3B-5h: with a grid on, 5 and 6 move by the grid
+EDIT shape_on_the_grid ANALYTIC
+GRID LATTICE 0.1 0 0 0.1 0 0 0
+# a square of eight nodes on the square grid, two cells out
+DO place 0.3 0.3
+EXPECT 1 0 ""
+STATE N n0@0.3,0.3 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.5 0.3
+EXPECT 1 0 ""
+STATE N n0@0.3,0.3 n1@0.5,0.3 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO place 0.7 0.3
+EXPECT 1 0 ""
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+DO place 0.7 0.5
+EXPECT 1 0 ""
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 | R  | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1
+DO place 0.7 0.7
+EXPECT 1 0 ""
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 | R  | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 | D  | C n0 | S n0 | A 1
+DO place 0.5 0.7
+EXPECT 1 0 ""
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 | R  | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 | D  | C n0 | S n0 | A 1
+DO place 0.3 0.7
+EXPECT 1 0 ""
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 | R  | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 | D  | C n0 | S n0 | A 1
+DO place 0.3 0.5
+EXPECT 1 0 ""
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 | R  | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 | D  | C n0 | S n0 | A 1
+DO place 0.5 0.5
+EXPECT 1 0 ""
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R  | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | D  | C n0 | S n0 | A 1
+SEL only n0
+SEL toggle n1
+SEL toggle n8
+DO join
+EXPECT 1 0 "joined 3 nodes in click order"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | D  | C n0 | S n0 | A 1
+SEL only n1
+SEL toggle n2
+SEL toggle n8
+DO join
+EXPECT 1 0 "joined 3 nodes in click order"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | D  | C n0 | S n0 | A 1
+SEL only n2
+SEL toggle n3
+SEL toggle n8
+DO join
+EXPECT 1 0 "joined 3 nodes in click order"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | D  | C n0 | S n0 | A 1
+SEL only n3
+SEL toggle n4
+SEL toggle n8
+DO join
+EXPECT 1 0 "joined 3 nodes in click order"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | D  | C n0 | S n0 | A 1
+SEL only n4
+SEL toggle n5
+SEL toggle n8
+DO join
+EXPECT 1 0 "joined 3 nodes in click order"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | D  | C n0 | S n0 | A 1
+SEL only n5
+SEL toggle n6
+SEL toggle n8
+DO join
+EXPECT 1 0 "joined 3 nodes in click order"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | D  | C n0 | S n0 | A 1
+SEL only n6
+SEL toggle n7
+SEL toggle n8
+DO join
+EXPECT 1 0 "joined 3 nodes in click order"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | D  | C n0 | S n0 | A 1
+SEL only n7
+SEL toggle n0
+SEL toggle n8
+DO join
+EXPECT 1 0 "joined 3 nodes in click order"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | D  | C n0 | S n0 | A 1
+DO place 0.5 0.2
+EXPECT 1 0 ""
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 n9@0.5,0.2 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n9:9:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 n9>n9:1 | D  | C n0 | S n0 | A 1
+DO newlevel 1
+EXPECT 1 0 "new level 2 of 2, at 0.25, with 10 outputs of its own"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 n9@0.5,0.2 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n9:9:1 n0-2:10:1 n1-2:11:1 n2-2:12:1 n3-2:13:1 n4-2:14:1 n5-2:15:1 n6-2:16:1 n7-2:17:1 n8-2:18:1 n9-2:19:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 n9>n9-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 n9>n9:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 n9>n9-2:1
+# two of them out a step: n1 would land where n9 is
+SEL only n1
+SEL toggle n5
+DO shape 1 0
+EXPECT 0 1 "refused: n1 would land on n9"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 n9@0.5,0.2 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n9:9:1 n0-2:10:1 n1-2:11:1 n2-2:12:1 n3-2:13:1 n4-2:14:1 n5-2:15:1 n6-2:16:1 n7-2:17:1 n8-2:18:1 n9-2:19:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 n9>n9-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 n9>n9:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 n9>n9-2:1
+SEL only n9
+DO remove
+EXPECT 1 0 "removed 1 node, and 2 outputs"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n0-2:10:1 n1-2:11:1 n2-2:12:1 n3-2:13:1 n4-2:14:1 n5-2:15:1 n6-2:16:1 n7-2:17:1 n8-2:18:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1
+SEL clear
+SEL only n0
+SEL toggle n1
+SEL toggle n2
+SEL toggle n3
+SEL toggle n4
+SEL toggle n5
+SEL toggle n6
+SEL toggle n7
+# out: every node a cell further, on grid points -- shift the
+# same -- three times, to the map's edge; a fourth is refused
+DO shape 1 0
+EXPECT 1 0 "level 2: 8 nodes out a grid step"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n0-2:10:1 n1-2:11:1 n2-2:12:1 n3-2:13:1 n4-2:14:1 n5-2:15:1 n6-2:16:1 n7-2:17:1 n8-2:18:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | Z1 0.25 n0+-0.1,-0.1 n1+0,-0.1 n2+0.1,-0.1 n3+0.1,0 n4+0.1,0.1 n5+0,0.1 n6+-0.1,0.1 n7+-0.1,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1
+DO shape 1 1
+EXPECT 1 0 "level 2: 8 nodes out a grid step"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n0-2:10:1 n1-2:11:1 n2-2:12:1 n3-2:13:1 n4-2:14:1 n5-2:15:1 n6-2:16:1 n7-2:17:1 n8-2:18:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | Z1 0.25 n0+-0.2,-0.2 n1+0,-0.2 n2+0.2,-0.2 n3+0.2,0 n4+0.2,0.2 n5+0,0.2 n6+-0.2,0.2 n7+-0.2,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1
+DO shape 1 0
+EXPECT 1 0 "level 2: 8 nodes out a grid step"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n0-2:10:1 n1-2:11:1 n2-2:12:1 n3-2:13:1 n4-2:14:1 n5-2:15:1 n6-2:16:1 n7-2:17:1 n8-2:18:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | Z1 0.25 n0+-0.3,-0.3 n1+0,-0.3 n2+0.3,-0.3 n3+0.3,0 n4+0.3,0.3 n5+0,0.3 n6+-0.3,0.3 n7+-0.3,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1
+DO shape 1 0
+EXPECT 0 1 "refused: n0 would leave the map on level 2"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n0-2:10:1 n1-2:11:1 n2-2:12:1 n3-2:13:1 n4-2:14:1 n5-2:15:1 n6-2:16:1 n7-2:17:1 n8-2:18:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | Z1 0.25 n0+-0.3,-0.3 n1+0,-0.3 n2+0.3,-0.3 n3+0.3,0 n4+0.3,0.3 n5+0,0.3 n6+-0.3,0.3 n7+-0.3,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1
+# in four times; a fifth would put two on one grid point
+DO shape -1 0
+EXPECT 1 0 "level 2: 8 nodes in a grid step"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n0-2:10:1 n1-2:11:1 n2-2:12:1 n3-2:13:1 n4-2:14:1 n5-2:15:1 n6-2:16:1 n7-2:17:1 n8-2:18:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | Z1 0.25 n0+-0.2,-0.2 n1+0,-0.2 n2+0.2,-0.2 n3+0.2,0 n4+0.2,0.2 n5+0,0.2 n6+-0.2,0.2 n7+-0.2,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1
+DO shape -1 0
+EXPECT 1 0 "level 2: 8 nodes in a grid step"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n0-2:10:1 n1-2:11:1 n2-2:12:1 n3-2:13:1 n4-2:14:1 n5-2:15:1 n6-2:16:1 n7-2:17:1 n8-2:18:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | Z1 0.25 n0+-0.1,-0.1 n1+0,-0.1 n2+0.1,-0.1 n3+0.1,0 n4+0.1,0.1 n5+0,0.1 n6+-0.1,0.1 n7+-0.1,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1
+DO shape -1 0
+EXPECT 1 0 "level 2: 8 nodes in a grid step"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n0-2:10:1 n1-2:11:1 n2-2:12:1 n3-2:13:1 n4-2:14:1 n5-2:15:1 n6-2:16:1 n7-2:17:1 n8-2:18:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1
+DO shape -1 0
+EXPECT 1 0 "level 2: 8 nodes in a grid step"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n0-2:10:1 n1-2:11:1 n2-2:12:1 n3-2:13:1 n4-2:14:1 n5-2:15:1 n6-2:16:1 n7-2:17:1 n8-2:18:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | Z1 0.25 n0+0.1,0.1 n1+0,0.1 n2+-0.1,0.1 n3+-0.1,0 n4+-0.1,-0.1 n5+0,-0.1 n6+0.1,-0.1 n7+0.1,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1
+DO shape -1 0
+EXPECT 0 1 "refused: n0 and n1 would land on one grid point"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n0-2:10:1 n1-2:11:1 n2-2:12:1 n3-2:13:1 n4-2:14:1 n5-2:15:1 n6-2:16:1 n7-2:17:1 n8-2:18:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | Z1 0.25 n0+0.1,0.1 n1+0,0.1 n2+-0.1,0.1 n3+-0.1,0 n4+-0.1,-0.1 n5+0,-0.1 n6+0.1,-0.1 n7+0.1,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1
+# two neighbours a cell apart: no room to come in
+SEL only n0
+SEL toggle n1
+DO shape -1 0
+EXPECT 0 1 "refused: no room to come in a grid step"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n0-2:10:1 n1-2:11:1 n2-2:12:1 n3-2:13:1 n4-2:14:1 n5-2:15:1 n6-2:16:1 n7-2:17:1 n8-2:18:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | Z1 0.25 n0+0.1,0.1 n1+0,0.1 n2+-0.1,0.1 n3+-0.1,0 n4+-0.1,-0.1 n5+0,-0.1 n6+0.1,-0.1 n7+0.1,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1
+DO undo
+EXPECT 1 0 "undid shape"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n0-2:10:1 n1-2:11:1 n2-2:12:1 n3-2:13:1 n4-2:14:1 n5-2:15:1 n6-2:16:1 n7-2:17:1 n8-2:18:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1
+DO redo
+EXPECT 1 0 "redid shape"
+STATE N n0@0.3,0.3 n1@0.5,0.3 n2@0.7,0.3 n3@0.7,0.5 n4@0.7,0.7 n5@0.5,0.7 n6@0.3,0.7 n7@0.3,0.5 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n0-2:10:1 n1-2:11:1 n2-2:12:1 n3-2:13:1 n4-2:14:1 n5-2:15:1 n6-2:16:1 n7-2:17:1 n8-2:18:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | Z1 0.25 n0+0.1,0.1 n1+0,0.1 n2+-0.1,0.1 n3+-0.1,0 n4+-0.1,-0.1 n5+0,-0.1 n6+0.1,-0.1 n7+0.1,0 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1
+PLACES EXPECT n0 0 1 1 0.3 0.3 0 n1 0 1 1 0.5 0.3 0 n2 0 1 1 0.7 0.3 0 n3 0 1 1 0.7 0.5 0 n4 0 1 1 0.7 0.7 0 n5 0 1 1 0.5 0.7 0 n6 0 1 1 0.3 0.7 0 n7 0 1 1 0.3 0.5 0 n8 0 1 1 0.5 0.5 0 n0-2 1 1 1 0.4 0.4 0.25 n1-2 1 1 1 0.5 0.4 0.25 n2-2 1 1 1 0.6 0.4 0.25 n3-2 1 1 1 0.6 0.5 0.25 n4-2 1 1 1 0.6 0.6 0.25 n5-2 1 1 1 0.5 0.6 0.25 n6-2 1 1 1 0.4 0.6 0.25 n7-2 1 1 1 0.4 0.5 0.25 n8-2 1 1 1 0.5 0.5 0.25
+ENDEDIT
+
+# 3B-5h: on the polar grid a ring moves out and in a ring at a time, each node staying on its spoke
+EDIT shape_on_the_polar_grid ANALYTIC
+GRID POLAR 0.5 0.5 0.1 8 0
+DO place 0.7 0.5
+EXPECT 1 0 ""
+STATE N n0@0.7,0.5 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.641421 0.641421
+EXPECT 1 0 ""
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO place 0.5 0.7
+EXPECT 1 0 ""
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 n2@0.5,0.7 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+DO place 0.358579 0.641421
+EXPECT 1 0 ""
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 n2@0.5,0.7 n3@0.358579,0.641421 | R  | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1
+DO place 0.3 0.5
+EXPECT 1 0 ""
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 n2@0.5,0.7 n3@0.358579,0.641421 n4@0.3,0.5 | R  | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 | D  | C n0 | S n0 | A 1
+DO place 0.358579 0.358579
+EXPECT 1 0 ""
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 n2@0.5,0.7 n3@0.358579,0.641421 n4@0.3,0.5 n5@0.358579,0.358579 | R  | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 | D  | C n0 | S n0 | A 1
+DO place 0.5 0.3
+EXPECT 1 0 ""
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 n2@0.5,0.7 n3@0.358579,0.641421 n4@0.3,0.5 n5@0.358579,0.358579 n6@0.5,0.3 | R  | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 | D  | C n0 | S n0 | A 1
+DO place 0.641421 0.358579
+EXPECT 1 0 ""
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 n2@0.5,0.7 n3@0.358579,0.641421 n4@0.3,0.5 n5@0.358579,0.358579 n6@0.5,0.3 n7@0.641421,0.358579 | R  | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 | D  | C n0 | S n0 | A 1
+DO place 0.5 0.5
+EXPECT 1 0 ""
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 n2@0.5,0.7 n3@0.358579,0.641421 n4@0.3,0.5 n5@0.358579,0.358579 n6@0.5,0.3 n7@0.641421,0.358579 n8@0.5,0.5 | R  | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | D  | C n0 | S n0 | A 1
+SEL only n0
+SEL toggle n1
+SEL toggle n8
+DO join
+EXPECT 1 0 "joined 3 nodes in click order"
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 n2@0.5,0.7 n3@0.358579,0.641421 n4@0.3,0.5 n5@0.358579,0.358579 n6@0.5,0.3 n7@0.641421,0.358579 n8@0.5,0.5 | R n0,n1,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | D  | C n0 | S n0 | A 1
+SEL only n1
+SEL toggle n2
+SEL toggle n8
+DO join
+EXPECT 1 0 "joined 3 nodes in click order"
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 n2@0.5,0.7 n3@0.358579,0.641421 n4@0.3,0.5 n5@0.358579,0.358579 n6@0.5,0.3 n7@0.641421,0.358579 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | D  | C n0 | S n0 | A 1
+SEL only n2
+SEL toggle n3
+SEL toggle n8
+DO join
+EXPECT 1 0 "joined 3 nodes in click order"
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 n2@0.5,0.7 n3@0.358579,0.641421 n4@0.3,0.5 n5@0.358579,0.358579 n6@0.5,0.3 n7@0.641421,0.358579 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | D  | C n0 | S n0 | A 1
+SEL only n3
+SEL toggle n4
+SEL toggle n8
+DO join
+EXPECT 1 0 "joined 3 nodes in click order"
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 n2@0.5,0.7 n3@0.358579,0.641421 n4@0.3,0.5 n5@0.358579,0.358579 n6@0.5,0.3 n7@0.641421,0.358579 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | D  | C n0 | S n0 | A 1
+SEL only n4
+SEL toggle n5
+SEL toggle n8
+DO join
+EXPECT 1 0 "joined 3 nodes in click order"
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 n2@0.5,0.7 n3@0.358579,0.641421 n4@0.3,0.5 n5@0.358579,0.358579 n6@0.5,0.3 n7@0.641421,0.358579 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | D  | C n0 | S n0 | A 1
+SEL only n5
+SEL toggle n6
+SEL toggle n8
+DO join
+EXPECT 1 0 "joined 3 nodes in click order"
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 n2@0.5,0.7 n3@0.358579,0.641421 n4@0.3,0.5 n5@0.358579,0.358579 n6@0.5,0.3 n7@0.641421,0.358579 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | D  | C n0 | S n0 | A 1
+SEL only n6
+SEL toggle n7
+SEL toggle n8
+DO join
+EXPECT 1 0 "joined 3 nodes in click order"
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 n2@0.5,0.7 n3@0.358579,0.641421 n4@0.3,0.5 n5@0.358579,0.358579 n6@0.5,0.3 n7@0.641421,0.358579 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | D  | C n0 | S n0 | A 1
+SEL only n7
+SEL toggle n0
+SEL toggle n8
+DO join
+EXPECT 1 0 "joined 3 nodes in click order"
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 n2@0.5,0.7 n3@0.358579,0.641421 n4@0.3,0.5 n5@0.358579,0.358579 n6@0.5,0.3 n7@0.641421,0.358579 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | D  | C n0 | S n0 | A 1
+DO newlevel 1
+EXPECT 1 0 "new level 2 of 2, at 0.25, with 9 outputs of its own"
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 n2@0.5,0.7 n3@0.358579,0.641421 n4@0.3,0.5 n5@0.358579,0.358579 n6@0.5,0.3 n7@0.641421,0.358579 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n0-2:9:1 n1-2:10:1 n2-2:11:1 n3-2:12:1 n4-2:13:1 n5-2:14:1 n6-2:15:1 n7-2:16:1 n8-2:17:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1
+SEL only n0
+SEL toggle n1
+SEL toggle n2
+SEL toggle n3
+SEL toggle n4
+SEL toggle n5
+SEL toggle n6
+SEL toggle n7
+DO shape 1 0
+EXPECT 1 0 "level 2: 8 nodes out a grid step"
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 n2@0.5,0.7 n3@0.358579,0.641421 n4@0.3,0.5 n5@0.358579,0.358579 n6@0.5,0.3 n7@0.641421,0.358579 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n0-2:9:1 n1-2:10:1 n2-2:11:1 n3-2:12:1 n4-2:13:1 n5-2:14:1 n6-2:15:1 n7-2:16:1 n8-2:17:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | Z1 0.25 n0+0.1,0 n1+0.0707107,0.0707107 n2+0,0.1 n3+-0.0707107,0.0707107 n4+-0.1,0 n5+-0.0707107,-0.0707107 n6+0,-0.1 n7+0.0707107,-0.0707107 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1
+DO shape 1 0
+EXPECT 1 0 "level 2: 8 nodes out a grid step"
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 n2@0.5,0.7 n3@0.358579,0.641421 n4@0.3,0.5 n5@0.358579,0.358579 n6@0.5,0.3 n7@0.641421,0.358579 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n0-2:9:1 n1-2:10:1 n2-2:11:1 n3-2:12:1 n4-2:13:1 n5-2:14:1 n6-2:15:1 n7-2:16:1 n8-2:17:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | Z1 0.25 n0+0.2,0 n1+0.141421,0.141421 n2+0,0.2 n3+-0.141421,0.141421 n4+-0.2,0 n5+-0.141421,-0.141421 n6+0,-0.2 n7+0.141421,-0.141421 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1
+DO shape -1 0
+EXPECT 1 0 "level 2: 8 nodes in a grid step"
+STATE N n0@0.7,0.5 n1@0.641421,0.641421 n2@0.5,0.7 n3@0.358579,0.641421 n4@0.3,0.5 n5@0.358579,0.358579 n6@0.5,0.3 n7@0.641421,0.358579 n8@0.5,0.5 | R n0,n1,n8 n1,n2,n8 n2,n3,n8 n3,n4,n8 n4,n5,n8 n5,n6,n8 n6,n7,n8 n7,n0,n8 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n8:8:1 n0-2:9:1 n1-2:10:1 n2-2:11:1 n3-2:12:1 n4-2:13:1 n5-2:14:1 n6-2:15:1 n7-2:16:1 n8-2:17:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 n8>n8:1 | Z1 0.25 n0+0.1,0 n1+0.0707107,0.0707107 n2+0,0.1 n3+-0.0707107,0.0707107 n4+-0.1,0 n5+-0.0707107,-0.0707107 n6+0,-0.1 n7+0.0707107,-0.0707107 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 n8>n8-2:1
+PLACES EXPECT n0 0 1 1 0.7 0.5 0 n1 0 1 1 0.641421 0.641421 0 n2 0 1 1 0.5 0.7 0 n3 0 1 1 0.358579 0.641421 0 n4 0 1 1 0.3 0.5 0 n5 0 1 1 0.358579 0.358579 0 n6 0 1 1 0.5 0.3 0 n7 0 1 1 0.641421 0.358579 0 n8 0 1 1 0.5 0.5 0 n0-2 1 1 1 0.8 0.5 0.25 n1-2 1 1 1 0.712132 0.712132 0.25 n2-2 1 1 1 0.5 0.8 0.25 n3-2 1 1 1 0.287868 0.712132 0.25 n4-2 1 1 1 0.2 0.5 0.25 n5-2 1 1 1 0.287868 0.287868 0.25 n6-2 1 1 1 0.5 0.2 0.25 n7-2 1 1 1 0.712132 0.287868 0.25 n8-2 1 1 1 0.5 0.5 0.25
 ENDEDIT
 
 # 3B-4b: s and S move the one picked output to the speaker before or after -- its channel down or up one -- and whoever is there, an output or a derived output, takes the channel it left; the first speaker is the end; a gap is stepped into; several picked is refused; undo puts both back; the levels follow

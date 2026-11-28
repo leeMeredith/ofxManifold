@@ -221,9 +221,9 @@ int main() {
         Selection all;
         all.selectAll(stadium.manifold().nodeCount());
         stadium.goToLevel(1);
-        for (int i = 0; i < 3; ++i) stadium.shapeLevel(all, +1, false);
+        for (int i = 0; i < 3; ++i) stadium.shapeLevel(all, +1, false, ofxManifold::Grid());
         stadium.goToLevel(2);
-        for (int i = 0; i < 6; ++i) stadium.shapeLevel(all, +1, false);
+        for (int i = 0; i < 6; ++i) stadium.shapeLevel(all, +1, false, ofxManifold::Grid());
         savePair(stadium, "/tmp/drawlog-stadium.json");
         drawlogLoadPath() = "/tmp/drawlog-stadium.json";
         key('o');
