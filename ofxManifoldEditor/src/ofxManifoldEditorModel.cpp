@@ -958,7 +958,7 @@ Evaluation Model::floorAt(glm::vec3 p, RegionID hint) const {
     const glm::vec2 xy(p.x, p.y);
     const Levels& lv = map_.levels();
     if (!lv.shaped()) return manifold_.evaluate(xy, hint);
-    return lv.floorAtPosition(manifold_, xy, lv.positionAt(manifold_, xy, p.z, hint), hint);
+    return lv.floorAtPosition(manifold_, xy, lv.positionAt(manifold_, xy, p.z, false, hint), hint);
 }
 
 Result Model::toggleThisLevel() {

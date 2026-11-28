@@ -335,8 +335,13 @@ class Shaped:
         lam = self.lam_at(k, u - k, p)
         return None if lam is None else self.split(lam, k, u - k)
 
-    def height_u(self, p, u):
+    def height_u(self, p, u, past=False):
         L = len(self.P)
+        if past and L > 1 and not 0.0 <= u <= L - 1:
+            # 3B-5f: past an end, that end level's own plan, carried on
+            k = 0 if u < 0.0 else L - 1
+            lam = floor_weights(dict(enumerate(self.P[k])), self.tris, p)
+            return height_at_position(self.st, lam or {}, u, True)
         u = min(max(u, 0.0), float(L - 1))
         k = min(int(math.floor(u)), max(L - 2, 0))
         lam = self.lam_at(k, u - k, p)
@@ -498,11 +503,19 @@ class Shaped:
         f = self.find(p, z)
         return None if f is None or f[2] is None else self.split(f[2], f[0], f[1])
 
-    def position(self, p, z):
+    def position(self, p, z, past=False):
         f = self.find(p, z)
-        if f is None:
-            return position_at(self.st, {}, z)
-        return f[0] + f[1]
+        if f is not None:
+            return f[0] + f[1]
+        # 3B-5f: past an end, by that end level's own plan
+        for k in (0, len(self.P) - 1):
+            lam = floor_weights(dict(enumerate(self.P[k])), self.tris, p)
+            if lam is None:
+                continue
+            h = sum(w * self.st.H[k][i] for i, w in lam.items())
+            if (k == 0 and z < h) or (k != 0 and z > h):
+                return position_at(self.st, lam, z, past)
+        return position_at(self.st, {}, z, past)
 
 
 def crosses(q):
@@ -1253,6 +1266,23 @@ def build():
     pos("pos_hourglass", "hourglass", (0.45, 0.6), 0.75)
     pos("pos_outside_flat", "hourglass", (0.2, 0.2), 0.4,
         ["outside the slice at that height: the levels taken flat"])
+    out.append("# past the ends (3B-5f): the end level's own plan, carried on")
+
+    def past(name, sname, p, z):
+        sh = shapes[sname]
+        u = sh.position(p, z, True)
+        out.append(f"ZPOSS {name} CROSS {sname} P {fmt(p[0])} {fmt(p[1])} "
+                   f"Z {fmt(z)} PAST EXPECT {fmt(u)}")
+        out.append(f"UPOSS {name}_back CROSS {sname} P {fmt(p[0])} "
+                   f"{fmt(p[1])} U {fmt(u)} PAST EXPECT "
+                   f"{fmt(sh.height_u(p, u, True))}")
+        out.append(f"ZPOSS {name}_held CROSS {sname} P {fmt(p[0])} "
+                   f"{fmt(p[1])} Z {fmt(z)} EXPECT {fmt(sh.position(p, z))}")
+
+    past("past_above_bentshape", "bentshape", (0.3, 0.4), 1.3)
+    past("past_below_bentshape", "bentshape", (0.8, 0.8), -0.2)
+    past("past_above_wide_top", "funnel", (0.95, 0.95), 1.4)
+    past("past_inside", "funnel", (0.3, 0.6), 0.35)
     out.append("")
 
     for name, sname, a, b, steps in [

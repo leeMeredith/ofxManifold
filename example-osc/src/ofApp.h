@@ -268,6 +268,8 @@ private:
     bool keySheet() const { return keys == Keys::Sheet; }
 
     ofxManifold::editor::Model                    model;
+    // The level shown, in its own shape (3B-5f): what the map draws.
+    ofxManifold::Manifold2D                       shown;
     std::unique_ptr<ofxManifoldRenderer>          renderer;
 
     // Where things are, from the window's size (layoutWindow): the map, the
@@ -313,6 +315,12 @@ private:
     HeightIn    heightIn = HeightIn::Levels;
     float       topLevel() const;        // count() - 1: u's top
     std::vector<ofxManifold::WeightedNode> floorWeights(const PlayerPoint& p) const;
+    // A shaped map (3B-5f): heights and level positions through the slice
+    // the point is in; its evaluation settled to that slice's.
+    float heightOf(const PlayerPoint& p, float u, bool past) const;
+    float positionOf(const PlayerPoint& p, float z, bool past) const;
+    void  settle(PlayerPoint& p) const;
+    bool  onSomeLevel(glm::vec2 at) const;
     ofxManifold::Evaluation3D heardAt(const PlayerPoint& p) const;   // by u on the levels, z in units
     // One recording at a time, of the point chosen when r was pressed.
     bool        recording = false;

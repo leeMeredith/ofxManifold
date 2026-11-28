@@ -332,12 +332,15 @@ public:
         return plan.evaluateMoved(xy, slice(k, u - float(k)), hint);
     }
 
-    // The height at level position u under (x, y), restrained to the levels:
-    // heightAtPosition() above, for a shaped map. Outside the slice there,
-    // the levels are taken flat, at their bases, as above.
+    // The height at level position u under (x, y): heightAtPosition() above,
+    // for a shaped map. Outside the slice there, the levels are taken flat,
+    // at their bases, as above. Extrapolated (round 3B-5f), past the ends the
+    // end level's own plan is the slice, and its spacing carries on.
     float heightAtPosition(const Manifold2D& plan, glm::vec2 xy, float u,
+                           bool extrapolate = false,
                            RegionID hint = InvalidRegion) const {
-        return heightAtPosition(floorAtPosition(plan, xy, u, hint).weights, u);
+        return heightAtPosition(floorAtPosition(plan, xy, u, hint).weights, u,
+                                extrapolate);
     }
 
     // The weights at level position u: evaluateAtPosition() above, for a
@@ -362,17 +365,31 @@ public:
     }
 
     // The level position of height z under (x, y): positionAt() above, for
-    // a shaped map, restrained. Below everything 0, above everything the top;
-    // where the point is outside the map at that height, the levels are
-    // taken flat, at their bases, as above.
+    // a shaped map. Restrained: below everything 0, above everything the
+    // top. Extrapolated (round 3B-5f): below the bottom level's own plan, or
+    // above the top's, that plan's spacing carried on. Where the point is
+    // outside the map at that height, the levels are taken flat, at their
+    // bases, as above.
     float positionAt(const Manifold2D& plan, glm::vec2 xy, float z,
+                     bool extrapolate = false,
                      RegionID hint = InvalidRegion) const {
         const std::size_t n = levels_.size();
         if (n == 1) return 0.0f;
-        if (!shaped()) return positionAt(plan.evaluate(xy, hint).weights, z);
+        if (!shaped()) {
+            return positionAt(plan.evaluate(xy, hint).weights, z, extrapolate);
+        }
         Found f;
         if (find(plan, xy, z, hint, f)) return float(f.cell) + f.t;
-        return positionAt(std::vector<WeightedNode>{}, z);
+        // Not between the levels here: past an end, by that end's own plan.
+        const Evaluation foot = plan.evaluateMoved(xy, slice(0, 0.0f), hint);
+        if (foot.inside && z < heightAt(0, foot.weights)) {
+            return positionAt(foot.weights, z, extrapolate);
+        }
+        const Evaluation head = plan.evaluateMoved(xy, slice(n - 2, 1.0f), hint);
+        if (head.inside && z > heightAt(n - 1, head.weights)) {
+            return positionAt(head.weights, z, extrapolate);
+        }
+        return positionAt(std::vector<WeightedNode>{}, z, extrapolate);
     }
 
     // ---- sound slices (round 3B-5b) -------------------------------------------

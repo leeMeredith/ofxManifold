@@ -3529,6 +3529,34 @@ Built 2026-11-28.
   gates: 643. The drawing itself is checked by the recording, not by a
   vector.
 
+### 3B-5f: the player on a shaped map
+
+Built 2026-11-28.
+
+- **The core**: `heightAtPosition(plan, xy, u, extrapolate)` and
+  `positionAt(plan, xy, z, extrapolate)` -- past the ends, the end level's
+  own plan is the slice and its spacing carries on, as on an unshaped map.
+  12 vectors (`levels` 326; 1413 in all), 4 gates (647).
+- **example-osc**: each point's floor evaluation is the slice's at its own
+  level position, so its weights, the halos and the node followed follow
+  the shape; its height and level position go through the slice
+  (`heightOf`, `positionOf`, `settle`). The map draws the shown level's own
+  plan, the others faint, and the 3D view the whole shape, as the editor
+  does; a node is picked where it is drawn. Outputs' places -- and so the
+  room's speakers in SuperCollider -- were already the shaped ones (3B-5d).
+- **Inside or outside**: a point's own walk is kept inside the slice it is
+  in. A follower's next place and a move from outside have no height yet:
+  they are taken if on the map on SOME level.
+- **Checked**: the player's recorded drawing is unchanged, call for call,
+  on every frame before the new ones (49 415 calls). Three new frames on a
+  stadium built from the room: level 1 in its own shape; a point past its
+  edge, "outside the map"; the same spot two levels up, inside the wider
+  top and heard. The player's own code is checked by that recording, not
+  by vectors.
+- An older gate's anchor moved with `positionAt`; with it broken every
+  gate reads "caught" for the wrong reason, so the four new ones were run
+  again after it was mended.
+
 ## Answered
 
 All as recommended (2026-11-03): the rig is copied into each map; a ring is
@@ -3582,6 +3610,7 @@ the slice that builds the feature, before any file of the new kind exists.
 | **3B-5c** | A shaped map in the map file (version 5, `places`), unsound files refused; Map3D's sound doors, `moveColumns`, `nodePlace` | reference-written fixtures, 23 vectors, 14 gates |
 | **3B-5d** | The editor's model: `t` this level only, `5 6` in and out, `x` back over the columns; moves by column or by level; heights, levels and joins held sound | two editor scripts, key and panel checks, 20 gates |
 | **3B-5e** | The editor's views: the map as the current level's own plan, other levels faint, the 3D view, picking and dragging, listening through the slice | the drawing recorded and compared, 2 gates |
+| **3B-5f** | The player on a shaped map: each point through the slice it is in; heights past the ends; drawing by level | 12 vectors, 4 gates, the player's drawing recorded and compared |
 
 A slice that adds a `.cpp` file says so, and a Project Generator Update comes
 before the build.

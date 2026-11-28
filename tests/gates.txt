@@ -3174,7 +3174,7 @@ replace:         return plan.evaluate(xy, hint);
 
 gate: A level position found outside the map is not taken flat
 file: src/core/ofxManifoldLevels.h
-find:         return positionAt(std::vector<WeightedNode>{}, z);
+find:         return positionAt(std::vector<WeightedNode>{}, z, extrapolate);
 replace:         return 0.0f;
 
 gate: A copied level leaves its shape behind
@@ -3425,4 +3425,27 @@ gate: 5e: the slice's floor evaluation is the floor plan's
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
 find:     if (!lv.shaped()) return manifold_.evaluate(xy, hint);
 replace:     if (true) return manifold_.evaluate(xy, hint);
+
+# ---- round 3B-5f: a shaped map past its ends ----
+
+gate: 5f: a shaped height past the ends is held
+file: src/core/ofxManifoldLevels.h
+find:         return heightAtPosition(floorAtPosition(plan, xy, u, hint).weights, u,\n                                extrapolate);
+replace:         return heightAtPosition(floorAtPosition(plan, xy, u, hint).weights, u,\n                                false);
+nl: yes
+
+gate: 5f: below a shaped map the bottom level's plan is not used
+file: src/core/ofxManifoldLevels.h
+find:         if (foot.inside && z < heightAt(0, foot.weights)) {
+replace:         if (false) {
+
+gate: 5f: above a shaped map the top level's plan is not used
+file: src/core/ofxManifoldLevels.h
+find:         if (head.inside && z > heightAt(n - 1, head.weights)) {
+replace:         if (false) {
+
+gate: 5f: a shaped level position past the ends is held
+file: src/core/ofxManifoldLevels.h
+find:             return positionAt(head.weights, z, extrapolate);
+replace:             return positionAt(head.weights, z, false);
 

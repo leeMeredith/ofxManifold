@@ -445,6 +445,19 @@ UPOSS pos_hourglass_back CROSS hourglass P 0.45 0.6 U 1.5 EXPECT 0.75
 # outside the slice at that height: the levels taken flat
 ZPOSS pos_outside_flat CROSS hourglass P 0.2 0.2 Z 0.4 EXPECT 0.8
 UPOSS pos_outside_flat_back CROSS hourglass P 0.2 0.2 U 0.8 EXPECT 0.4
+# past the ends (3B-5f): the end level's own plan, carried on
+ZPOSS past_above_bentshape CROSS bentshape P 0.3 0.4 Z 1.3 PAST EXPECT 2.731707317
+UPOSS past_above_bentshape_back CROSS bentshape P 0.3 0.4 U 2.731707317 PAST EXPECT 1.3
+ZPOSS past_above_bentshape_held CROSS bentshape P 0.3 0.4 Z 1.3 EXPECT 2
+ZPOSS past_below_bentshape CROSS bentshape P 0.8 0.8 Z -0.2 PAST EXPECT -0.262295082
+UPOSS past_below_bentshape_back CROSS bentshape P 0.8 0.8 U -0.262295082 PAST EXPECT -0.2
+ZPOSS past_below_bentshape_held CROSS bentshape P 0.8 0.8 Z -0.2 EXPECT 0
+ZPOSS past_above_wide_top CROSS funnel P 0.95 0.95 Z 1.4 PAST EXPECT 1.4
+UPOSS past_above_wide_top_back CROSS funnel P 0.95 0.95 U 1.4 PAST EXPECT 1.4
+ZPOSS past_above_wide_top_held CROSS funnel P 0.95 0.95 Z 1.4 EXPECT 1
+ZPOSS past_inside CROSS funnel P 0.3 0.6 Z 0.35 PAST EXPECT 0.35
+UPOSS past_inside_back CROSS funnel P 0.3 0.6 U 0.35 PAST EXPECT 0.35
+ZPOSS past_inside_held CROSS funnel P 0.3 0.6 Z 0.35 EXPECT 0.35
 
 CONT cont_funnel CROSS funnel SQUARE FROM 0.2 0.3 0.05 TO 0.8 0.7 0.95 STEPS 240 MAXSTEP 0.007796208416
 CONT cont_bentshape CROSS bentshape SQUARE FROM 0.3 0.3 0.1 TO 0.75 0.7 0.9 STEPS 240 MAXSTEP 0.01335428371

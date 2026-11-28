@@ -213,6 +213,28 @@ int main() {
     key('?');                      frame("? a third time: the panel back");
     a.mousePressed(300, 300, 0); frame("a click: back to the map");
     key('b');                  frame("b: SuperCollider's bars -- no phase heard");
+    // A shaped map (3B-5f): the room as a stadium, each level wider than the
+    // one below, saved as a pair and opened with o.
+    {
+        Model stadium;
+        stadium.loadRoom();
+        Selection all;
+        all.selectAll(stadium.manifold().nodeCount());
+        stadium.goToLevel(1);
+        for (int i = 0; i < 3; ++i) stadium.shapeLevel(all, +1, false);
+        stadium.goToLevel(2);
+        for (int i = 0; i < 6; ++i) stadium.shapeLevel(all, +1, false);
+        savePair(stadium, "/tmp/drawlog-stadium.json");
+        drawlogLoadPath() = "/tmp/drawlog-stadium.json";
+        key('o');
+        drawlogLoadPath().clear();
+    }
+    a.mousePressed(150, 150, 0);
+    run(2);                    frame("the stadium opened: level 1 drawn in its own shape, the wider levels faint");
+    a.mousePressed(72, 150, 0);    // past the floor plan's edge
+    run(2);                    frame("past the edge of level 1: off the map, down here");
+    a.keyPressed(OF_KEY_UP); run(130); a.keyReleased(OF_KEY_UP);
+    frame("up two levels at the same spot: inside the wider top level, and heard");
     std::fwrite(drawlog().data(), 1, drawlog().size(), stdout);
     return 0;
 }

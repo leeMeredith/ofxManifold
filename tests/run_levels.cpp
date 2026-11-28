@@ -850,13 +850,17 @@ int main(int argc, char** argv) {
             float x, y, given, want; in >> x >> y;
             expectKeyword(in, kind == "UPOSS" ? "U" : "Z");
             in >> given;
-            expectKeyword(in, "EXPECT");
+            // PAST (3B-5f): extrapolated beyond the ends.
+            std::string word; in >> word;
+            const bool past = word == "PAST";
+            if (past) in >> word;
+            if (word != "EXPECT") { std::cerr << "expected EXPECT, got " << word << "\n"; return 2; }
             in >> want;
             const Stack& st = stacks[sn];
             const Manifold2D& fl = floors[st.plan];
             const float got = kind == "UPOSS"
-                ? st.levels.heightAtPosition(fl, glm::vec2(x, y), given)
-                : st.levels.positionAt(fl, glm::vec2(x, y), given);
+                ? st.levels.heightAtPosition(fl, glm::vec2(x, y), given, past)
+                : st.levels.positionAt(fl, glm::vec2(x, y), given, past);
             const bool ok = close(got, want);
             if (!ok) d << (kind == "UPOSS" ? "height " : "position ") << got
                        << ", expected " << want;

@@ -183,8 +183,9 @@ ofApp::PlayerPoint ofApp::newPoint(int number, glm::vec2 xy, float u) const {
     p.evaluation = p.evaluator->evaluate(p.xy);
     const Levels& lv = model.map3d().levels();
     p.u = std::min(std::max(u, 0.0f), topLevel());
-    p.z = lv.heightAtPosition(floorWeights(p), p.u, heightIn == HeightIn::Past);
-    if (heightIn == HeightIn::Units) p.u = lv.positionAt(floorWeights(p), p.z, true);
+    p.z = heightOf(p, p.u, heightIn == HeightIn::Past);
+    if (heightIn == HeightIn::Units) p.u = positionOf(p, p.z, true);
+    settle(p);
     const float h = smoothOn ? halfLife : 0.0f;
     p.levelSmoother.setHalfLife(h);
     p.valueSmoother.setHalfLife(h);
@@ -283,8 +284,16 @@ void ofApp::startMoving(PlayerPoint& p) {
     // An evaluator of its own: the point's keeps track of which region it
     // was last in, and the walk's tries must not disturb that.
     auto ev = std::make_shared<Evaluator>(model.manifold());
-    p.walk.setInside([ev](glm::dvec2 q) {
-        return ev->evaluate(glm::vec2(float(q.x), float(q.y))).inside;
+    const int who = p.number;
+    p.walk.setInside([this, ev, who](glm::dvec2 q) {
+        const glm::vec2 at(float(q.x), float(q.y));
+        // A shaped map (3B-5f): inside the slice the point is in.
+        if (model.map3d().levels().shaped()) {
+            const float u = std::size_t(who) <= points.size()
+                          ? points[std::size_t(who - 1)].u : 0.0f;
+            return model.map3d().levels().floorAtPosition(model.manifold(), at, u).inside;
+        }
+        return ev->evaluate(at).inside;
     });
 }
 
@@ -354,7 +363,8 @@ void ofApp::followStep() {
         follows.push_back(p.moving == Moving::Follow && !p.outsideHeld);
     }
     auto ev = std::make_shared<Evaluator>(model.manifold());
-    const auto moves = chain.step(now, follows, kGaps[gapAt], [ev](float x, float y) {
+    const auto moves = chain.step(now, follows, kGaps[gapAt], [this, ev](float x, float y) {
+        if (model.map3d().levels().shaped()) return onSomeLevel(glm::vec2(x, y));
         return ev->evaluate(glm::vec2(x, y)).inside;
     });
     for (const FollowMove& m : moves) {
@@ -408,7 +418,8 @@ void ofApp::adopt(const std::string& name) {
     // one. Point 1 alone, taking every inlet; any hold from outside ends.
     controlSpec = ControlSpec{};
     controlPath.clear();
-    renderer = std::make_unique<ofxManifoldRenderer>(model.manifold());
+    shown = model.levelPlan();
+    renderer = std::make_unique<ofxManifoldRenderer>(shown);
     // Nodes are drawn here, by the editor's glyphs -- not the renderer too,
     // or every name is drawn twice, a hair apart (3B-2b).
     renderer->style.drawNodes = false;
@@ -417,8 +428,8 @@ void ofApp::adopt(const std::string& name) {
     const glm::vec2 at = points.front().xy;
     PlayerPoint first = newPoint(1, at, 0.0f);
     first.z = listenStart(model, first.evaluation);
-    first.u = model.map3d().levels().positionAt(floorWeights(first), first.z,
-                                                heightIn == HeightIn::Past);
+    first.u = positionOf(first, first.z, heightIn == HeightIn::Past);
+    settle(first);
     points.assign(1, first);
     chosen = 0;
     chain.clear();                    // another map: nothing noted
@@ -440,7 +451,10 @@ void ofApp::useControl() {
     // An evaluator of its own, as the walk has: the points' must not be
     // disturbed by a move it then refuses.
     auto ev = std::make_shared<Evaluator>(model.manifold());
-    control.setInside([ev](float x, float y) { return ev->evaluate(glm::vec2(x, y)).inside; });
+    control.setInside([this, ev](float x, float y) {
+        if (model.map3d().levels().shaped()) return onSomeLevel(glm::vec2(x, y));
+        return ev->evaluate(glm::vec2(x, y)).inside;
+    });
     const Levels& lv = model.map3d().levels();
     control.setExtent(lv.base(0), lv.base(LevelID(lv.count() - 1)), topLevel());
     for (PlayerPoint& p : points) p.outsideHeld = false;
@@ -451,7 +465,9 @@ void ofApp::useControl() {
         const int n = int(points.size()) + 1;
         const float a = float(n - 2) * 2.399963f;          // the golden angle
         glm::vec2 at(0.5f + 0.15f * std::cos(a), 0.5f + 0.15f * std::sin(a));
-        if (!probe.evaluate(at).inside) at = glm::vec2(0.5f, 0.5f);
+        if (!(model.map3d().levels().shaped() ? onSomeLevel(at) : probe.evaluate(at).inside)) {
+            at = glm::vec2(0.5f, 0.5f);
+        }
         points.push_back(newPoint(n, at, points.front().u));
         points.back().moving = Moving::Follow;
         startMoving(points.back());
@@ -509,14 +525,14 @@ void ofApp::applyControl() {
         PlayerPoint& p = points[std::size_t(m.point - 1)];
         if (m.hasXY) p.xy = glm::vec2(m.x, m.y);
         if (!m.hasZ && !m.hasU) continue;
-        const Evaluation e = p.evaluator->evaluate(p.xy);
-        const std::vector<WeightedNode> w = e.inside ? e.weights : std::vector<WeightedNode>{};
+        // The floor under where it now is, for the height asked for.
+        p.evaluation = p.evaluator->evaluate(p.xy);
         if (m.hasZ) {
             if (heightIn == HeightIn::Units) p.z = m.z;
-            else p.u = lv.positionAt(w, m.z, past);
+            else p.u = positionOf(p, m.z, past);
         }
         if (m.hasU) {
-            if (heightIn == HeightIn::Units) p.z = lv.heightAtPosition(w, m.u, true);
+            if (heightIn == HeightIn::Units) p.z = heightOf(p, m.u, true);
             else p.u = m.u;
         }
     }
@@ -622,6 +638,48 @@ void ofApp::followLevel() {
     const float at = std::min(std::max(std::floor(cur().u + 1e-6f), 0.0f), top);
     const LevelID k = LevelID(at);
     if (k != model.currentLevel()) model.goToLevel(k);
+    // The level shown, in its own shape (3B-5f): what the map draws.
+    shown = model.levelPlan();
+}
+
+// ---- a shaped map (round 3B-5f) ----
+//
+// Where a level's nodes are off their columns, the floor plan under a point
+// depends on how far up the point is: the slice at its level position. A
+// point's `evaluation` is that slice's, so everything read from it -- its
+// weights, the halos, the node followed -- follows the shape. On a map with
+// no node off its column each of these is what it always was.
+
+// The height at level position u under the point.
+float ofApp::heightOf(const PlayerPoint& p, float u, bool past) const {
+    const Levels& lv = model.map3d().levels();
+    if (!lv.shaped()) return lv.heightAtPosition(floorWeights(p), u, past);
+    return lv.heightAtPosition(model.manifold(), p.xy, u, past);
+}
+
+// The level position of height z under the point.
+float ofApp::positionOf(const PlayerPoint& p, float z, bool past) const {
+    const Levels& lv = model.map3d().levels();
+    if (!lv.shaped()) return lv.positionAt(floorWeights(p), z, past);
+    return lv.positionAt(model.manifold(), p.xy, z, past);
+}
+
+// Once a point's level position is settled: the slice's evaluation there.
+void ofApp::settle(PlayerPoint& p) const {
+    const Levels& lv = model.map3d().levels();
+    if (!lv.shaped()) return;
+    p.evaluation = lv.floorAtPosition(model.manifold(), p.xy, p.u,
+                                      p.evaluation.regionID);
+}
+
+// Is (x, y) on the map on some level? For a move that has no height yet --
+// a follower's next place, a point moved from outside.
+bool ofApp::onSomeLevel(glm::vec2 at) const {
+    const Levels& lv = model.map3d().levels();
+    for (LevelID k = 0; k < lv.count(); ++k) {
+        if (lv.floorAtPosition(model.manifold(), at, float(k)).inside) return true;
+    }
+    return false;
 }
 
 // The floor plan's weights at a point; none off it (the levels are then
@@ -662,7 +720,7 @@ void ofApp::follow() {
 
 // The node under the mouse, as the editor finds it: within 10 pixels.
 NodeID ofApp::nodeAt(glm::vec2 screen) const {
-    const Manifold2D& mf = model.manifold();
+    const Manifold2D& mf = shown;        // where the nodes are drawn (3B-5f)
     for (std::size_t i = 0; i < mf.nodeCount(); ++i) {
         const glm::vec2 p = renderer->toScreen(mf.node(NodeID(i)).position);
         if (glm::distance(p, screen) <= 10.0f) return NodeID(i);
@@ -675,6 +733,7 @@ Scene ofApp::scene() const {
     s.model = &model;
     s.selection = &followed;
     s.renderer = renderer.get();
+    s.plan = &shown;
     s.evaluation = &cur().evaluation;
     s.text = &text;
     s.listeningPoint = cur().xy;
@@ -781,30 +840,31 @@ void ofApp::movePoint(PlayerPoint& p, bool isChosen, float dt) {
         // Where the leader was includes its level position.
         p.u = recordedValue;
         if (heightIn != HeightIn::Past) p.u = std::min(std::max(p.u, 0.0f), topLevel());
-        p.z = lv.heightAtPosition(w, p.u, heightIn != HeightIn::Levels);
+        p.z = heightOf(p, p.u, heightIn != HeightIn::Levels);
     } else if (p.moving == Moving::Follow) {
         // Waiting for its first step: where it is.
     } else if (heightIn != HeightIn::Units) {
         if (p.heightWalks()) {
             p.u = p.heightWalk.at(count() - p.heightFrom).z;
         } else if (recordedHeight) {
-            p.u = p.recordedInLevels ? recordedValue : lv.positionAt(w, recordedValue, past);
+            p.u = p.recordedInLevels ? recordedValue : positionOf(p, recordedValue, past);
         } else if (dir != 0) {
             p.u += float(dir) * (ofGetKeyPressed(OF_KEY_SHIFT) ? kLevelsPerSecondFine
                                                                : kLevelsPerSecond) * dt;
         }
         if (!past) p.u = std::min(std::max(p.u, 0.0f), topLevel());
-        p.z = lv.heightAtPosition(w, p.u, past);
+        p.z = heightOf(p, p.u, past);
     } else {
         if (p.heightWalks()) {
             p.z = p.heightWalk.at(count() - p.heightFrom).z;
         } else if (recordedHeight) {
-            p.z = p.recordedInLevels ? lv.heightAtPosition(w, recordedValue, true) : recordedValue;
+            p.z = p.recordedInLevels ? heightOf(p, recordedValue, true) : recordedValue;
         } else if (dir != 0) {
             p.z = glide(p.z, dir, ofGetKeyPressed(OF_KEY_SHIFT), dt);
         }
-        p.u = lv.positionAt(w, p.z, true);
+        p.u = positionOf(p, p.z, true);
     }
+    settle(p);
 }
 
 void ofApp::update() {
@@ -1447,7 +1507,8 @@ void ofApp::keyPressed(int key) {
                  : heightIn == HeightIn::Past ? HeightIn::Units : HeightIn::Levels;
         // Every point stays where it is: u from the height, held when restrained.
         for (PlayerPoint& q : points) {
-            q.u = model.map3d().levels().positionAt(floorWeights(q), q.z, heightIn == HeightIn::Past);
+            q.u = positionOf(q, q.z, heightIn == HeightIn::Past);
+            settle(q);
             startHeight(q);
         }
         const char* said[] = {"height on the levels: riding their bends, held between bottom and top",
