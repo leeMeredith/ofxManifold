@@ -33,7 +33,9 @@ var outs = [
     ["left", 1, 1, 0.1, 0.5, 0.25], ["right", 1, 1, 0.9, 0.5, 0.25],
     ["ahead", 1, 1, 0.5, 0.9, 0.25], ["behind", 1, 1, 0.5, 0.1, 0.25],
     ["near", 1, 1, 0.6, 0.5, 0.25], ["overhead", 2, 1, 0.5, 0.5, 0.5],
-    ["mix", -1, 0, 0.0, 0.0, 0.0]];
+    ["mix", -1, 0, 0.0, 0.0, 0.0],
+    // on a wider tier (3B-5g): past the floor plan's edge, twice as far right
+    ["tier", 1, 1, 1.3, 0.5, 0.25]];
 patch.interpret;
 fork {
     var m, at, sr, click, timeout = 0;
@@ -109,6 +111,18 @@ fork {
             (mix[\onsetL] - mix[\onsetR]).abs <= 1 and: { (mix[\peakL] / mix[\peakR] - 1).abs < 0.05 },
             mix.asString);
         check.("dry_has_no_tail", left[\tail] < 1e-4, "tail %".format(left[\tail]));
+        // A speaker on a wider tier: where the shape puts it, past the wall --
+        // on the right still, and about half as loud as the one at the wall.
+        {
+            var tier = click.(at.("tier"));
+            var where = ~manifold[\speakerAt].(m[\shape][\outputs][at.("tier")],
+                m[\shape][\heights], ~manifold[\roomSize]);
+            check.("wider_tier_past_the_wall", (where[\right] - 6.4).abs < 0.01, where.asString);
+            check.("wider_tier_on_the_right_and_farther",
+                tier[\peakR] > (tier[\peakL] * 1.5)
+                and: { (tier[\peakR] / right[\peakR] - 0.5).abs < 0.12 },
+                "tier %, at the wall %".format(tier[\peakR], right[\peakR]));
+        }.value;
     }.value;
 
     // Turned round: the left speaker is now on the right.

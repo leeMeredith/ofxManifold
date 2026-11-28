@@ -107,6 +107,11 @@ def main():
     case("ahead_left", True, 0.2, 0.8, 0.25)
     case("behind_right", True, 0.8, 0.2, 0.25)
     case("near_right", True, 0.6, 0.5, 0.25)
+    # A wider tier (3B-5g): a level whose nodes are off their columns puts
+    # its outputs past the floor plan's edge -- past 0..1, and past the walls.
+    case("tier_right", True, 1.3, 0.5, 0.25)
+    case("tier_ahead_left", True, -0.2, 1.2, 0.25)
+    case("tier_top_corner", True, 1.15, 1.15, 0.5)
     # Above and below: the top level and the floor.
     case("overhead", True, 0.5, 0.5, 0.5)
     case("underfoot", True, 0.5, 0.5, 0.0)

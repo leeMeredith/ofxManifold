@@ -314,7 +314,15 @@ across its opposite edge and the move is refused, because the ring would cross
 itself.
 
 A map can have **levels**: the same floor plan at several heights, for a 3D
-map. `n` copies the current level to a new one above, `N` below; with
+map. **A level can have a shape of its own** (round 3B-5): `a` then `6`
+brings a whole level out from its centre and `5` in, 5% a press (shift 1%),
+for a stadium's tiers, a funnel or an hourglass; `t` turns "this level only"
+on, and a dragged node then moves on the current level alone, off its
+column; `x` puts the selected nodes back over their columns. The map draws
+the current level in its own shape, the others faint beneath; the player
+and each output's place follow it. A change that would flatten or turn over
+a region, or fold the map over itself between two levels, is refused. A
+shaped map is saved at version 5. `n` copies the current level to a new one above, `N` below; with
 auto-output on, each node of the new level gets an output of its own (`N-2`,
 `E-2`), so every level puts out its own numbers -- what they drive is up to
 what they are connected to; ↑ and ↓ move

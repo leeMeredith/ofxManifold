@@ -3557,6 +3557,35 @@ Built 2026-11-28.
   gate reads "caught" for the wrong reason, so the four new ones were run
   again after it was mended.
 
+### 3B-5g: the room, the tutorial, the docs -- 3B-5 done
+
+Built 2026-11-28.
+
+- **The room.** An output on a wider level is placed past the floor plan's
+  edge -- x or y past 0..1 -- and the patch takes it as it comes: past the
+  room's wall, farther, quieter. Three vectors (`room` 38): a tier to the
+  right, one ahead and left, a top corner. Live (`make sc-live`, 114): a
+  speaker at x = 1.3 is 6.4 m to the right, on the right still, and about
+  half as loud as the one at the wall. Broken by hand -- places held to
+  0..1 -- both caught. `OSC.md` says a place may be past 0 or 1.
+- **The chain, piece by piece**: the editor's scripts check each output's
+  place on a shaped map (3B-5d); the OSC suite, that places go out as
+  given; these, that the room takes them. What joins them in example-osc
+  -- a dozen lines copying one to the next -- is run by the recorded
+  session, not by a vector.
+- **The tutorial** has a section, "A level's own shape" (8 of 13).
+  `README.md` says it in a paragraph.
+
+**3B-5 as a whole**, seven slices: 120 vectors and 65 gates added (1413
+and 647), two editor scripts, the SuperCollider checks at 106 + 114.
+What it does not do, said where it applies: a part of the map thinner
+than an eighth of a cell can be missed between two levels (3B-5a); a
+cross or a fold that comes and goes between two of nine slices is not seen
+(3B-5b); regions may overlap and nodes come close, as on the floor plan
+(3B-5b); five wrapped operations have no vector that makes them refuse
+(3B-5d); followers and points moved from outside are held to "on some
+level" (3B-5f).
+
 ## Answered
 
 All as recommended (2026-11-03): the rig is copied into each map; a ring is
@@ -3611,6 +3640,7 @@ the slice that builds the feature, before any file of the new kind exists.
 | **3B-5d** | The editor's model: `t` this level only, `5 6` in and out, `x` back over the columns; moves by column or by level; heights, levels and joins held sound | two editor scripts, key and panel checks, 20 gates |
 | **3B-5e** | The editor's views: the map as the current level's own plan, other levels faint, the 3D view, picking and dragging, listening through the slice | the drawing recorded and compared, 2 gates |
 | **3B-5f** | The player on a shaped map: each point through the slice it is in; heights past the ends; drawing by level | 12 vectors, 4 gates, the player's drawing recorded and compared |
+| **3B-5g** | Outputs on a wider level placed past the floor plan's edge, through the room; the tutorial and docs | 3 room vectors, 2 live checks, broken by hand |
 
 A slice that adds a `.cpp` file says so, and a Project Generator Update comes
 before the build.

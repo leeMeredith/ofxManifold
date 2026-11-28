@@ -69,7 +69,9 @@ stopped.
 - **A level is a gain**, as the map routes it at the point, after the
   output's trim -- what the editor's faders show. Outside the map every level
   is 0. The sender smooths it (below).
-- **x and y are on the map, 0 to 1**, y up. **z is the height** in the map's
+- **x and y are on the map, 0 to 1**, y up. An output on a level that is
+  wider than the floor plan (a node off its column, round 3B-5) may be
+  placed past 0 or 1: it is where its node is on that level. **z is the height** in the map's
   own units -- its levels' heights. **u, when sent, is where between the
   levels**: 0 on the bottom level's surface at the point, 1 on the next, 1.5
   half way between the second and third -- measured against the levels as
