@@ -195,7 +195,32 @@ public:
                                 bool triangles) const;
 
     // Move nodes as ONE operation, all or nothing (setNodePositions).
+    // Each pair is a node and where it should be ON THE CURRENT LEVEL. With
+    // "this level only" off, its column moves -- every level's copy with it,
+    // each as far off its column as it was. On (round 3B-5d), only its place
+    // on the current level moves. Refused, nothing changed, if the floor plan
+    // or any slice between two levels would be left broken.
     Result move(const std::vector<std::pair<NodeID, glm::vec2>>& moves);
+
+    // ---- a node's own place on a level (round 3B-5d) --------------------
+    //
+    // "This level only": while on, moving nodes moves them on the current
+    // level alone, off their columns. Not saved: it is how the editor is
+    // being used, like auto-output.
+    bool   thisLevelOnly() const { return thisLevelOnly_; }
+    Result toggleThisLevel();
+    // Where a node is on the current level: its column plus its offset.
+    glm::vec2 placeOf(NodeID n) const {
+        return map_.levels().place(manifold_, level_, n);
+    }
+    // The selected nodes on the current level brought in toward (-1) or out
+    // from (+1) their own centre there, 5% a step (1% fine): out and in undo
+    // each other exactly. Two or more nodes.
+    Result shapeLevel(const Selection& sel, int direction, bool fine);
+    // The selected nodes on the current level back over their columns.
+    Result unshape(const Selection& sel);
+    // The weights at a point, through the floor plan at its own height.
+    Evaluation3D weigh(glm::vec3 p) const { return map_.evaluate(manifold_, p); }
 
     Result join(const Selection& sel);
     Result unjoin(const Selection& sel);
@@ -399,7 +424,25 @@ private:
     TargetID       currentOutput_ = InvalidTarget;
     std::vector<TargetID> outputSel_;
     bool           autoOutput_ = true;
+    bool           thisLevelOnly_ = false;
     TopologyReport topology_;
+
+    // On a shaped map, a change to heights, levels or regions can break a
+    // slice (Levels, "sound slices"). Each such operation goes through here:
+    // if it leaves the map unsound it is undone whole, and refused.
+    template <typename Op> Result soundly(Op op);
+    Result newLevelUnchecked(bool above);
+    Result raiseUnchecked(const Selection& sel, int direction, bool fine);
+    Result moveLevelUnchecked(LevelID k, float base);
+    Result matchHeightsUnchecked(const Selection& sel);
+    Result flattenHeightsUnchecked(const Selection& sel);
+    Result removeLevelUnchecked();
+    Result joinUnchecked(const Selection& sel);
+    Result joinCellsUnchecked(const Selection& sel, const Grid& grid,
+                              bool triangles);
+    Result layoutUnchecked(glm::vec2 p, const Grid& grid, int size,
+                           bool triangles, std::vector<NodeID>* placed,
+                           bool join);
 };
 
 // A line on the map from one node to another: `from` feeds the output named

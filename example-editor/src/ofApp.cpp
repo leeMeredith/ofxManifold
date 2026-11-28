@@ -589,6 +589,9 @@ std::string ofApp::keyId(int key) const {
     case 'y': case 'Y': case 'h': case 'H':         return "raise";
     case 'i': case 'I': case 'k': case 'K':         return "movelevel";
     case 'm': case 'M':                             return "match";
+    case 't':                                       return "thislevel";
+    case '5': case '6': case '%': case '^':         return "shape";
+    case 'x':                                       return "unshape";
     case 'g':                                       return "newvalue";
     case 'G':                                       return "removevalue";
     case 'j': case 'J':                             return "pickvalue";
@@ -900,6 +903,21 @@ void ofApp::keyPressed(int key) {
         const bool fine = (key == 'Y' || key == 'H');
         act("height", [&, dir, fine](Model& m) {
             return m.raise(selection, dir, fine); });
+        return;
+    }
+    // ---- a node's own place on the current level (round 3B-5d) ----
+    if (id == "thislevel") { show(model.toggleThisLevel()); return; }
+    // 5 in, 6 out; shifted (% and ^) for fine steps.
+    if (id == "shape") {
+        const int  dir  = (key == '6' || key == '^') ? +1 : -1;
+        const bool fine = (key == '%' || key == '^');
+        act("shape", [&, dir, fine](Model& m) {
+            return m.shapeLevel(selection, dir, fine); });
+        return;
+    }
+    if (id == "unshape") {
+        act("back over the column", [&](Model& m) {
+            return m.unshape(selection); });
         return;
     }
     // ---- node values (round 3A-7) ----

@@ -178,6 +178,10 @@ std::vector<KeyGroup> keyMap(const KeyContext& ctx) {
 
     // Round 3A-6. While auditioning, up and down move the listening point
     // through the levels and past them -- so they work with one level too.
+    bool offColumn = false;
+    for (NodeID id : sel.nodes()) {
+        if (m.map3d().levels().shaped(m.currentLevel(), id)) offColumn = true;
+    }
     g.push_back({"levels", {
         entry("levelswitch", "up down",
               ctx.auditioning ? "listen higher / lower" : "level up / down",
@@ -193,6 +197,17 @@ std::vector<KeyGroup> keyMap(const KeyContext& ctx) {
         entry("match", "m M", "match the first's height / flatten",
               !drag && !sel.empty(),
               unlessDrag("select the node to match, then the others")),
+        // Round 3B-5d: a node's own place on the current level.
+        entry("thislevel", "t",
+              std::string("this level only ") + (m.thisLevelOnly() ? "on" : "off"),
+              !drag, dragging),
+        entry("shape", "5 6", "bring in / out here 5% (shift 1%)",
+              !drag && sel.size() >= 2,
+              unlessDrag("select two or more nodes to bring in or out")),
+        entry("unshape", "x", "back over their columns",
+              !drag && offColumn,
+              unlessDrag(sel.empty() ? "select nodes that are off their columns"
+                                     : "the selected nodes are over their columns")),
         entry("removelevel", "cmd-delete", "remove the level",
               !drag && levels > 1, unlessDrag("the only level")),
         entry("view3d", "cmd-3", "3D view on or off", true, ""),

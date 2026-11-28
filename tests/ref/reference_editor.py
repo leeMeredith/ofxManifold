@@ -25,6 +25,7 @@ import sys
 sys.path.insert(0, "tests/ref")
 import reference_grids as G       # noqa: E402  snapping, independently
 import reference_regions as R     # noqa: E402  region validity, independently
+import reference_levels as LV     # noqa: E402  3B-5d: shaped maps, checked there
 
 
 def fmt(x):
@@ -39,6 +40,132 @@ class Editor:
     def __init__(self):
         self.new_empty()
         self.auto = True
+        self.this_only = False      # 3B-5d: "this level only"
+
+    # ---- round 3B-5d: a node's own place on a level -----------------------
+    # Each level may hold "places": {node name: (dx, dy)}, a node's offset
+    # from its column there, only where it is not (0, 0). The geometry -- is
+    # every slice sound, what does a point weigh -- is reference_levels'
+    # Shaped, checked against the kernel by the levels suite.
+    def off(self, k, name):
+        return self.levels[k].get("places", {}).get(name, (0.0, 0.0))
+
+    def place_of(self, k, name):
+        x, y = self.pos(name)
+        d = self.off(k, name)
+        return (x + d[0], y + d[1])
+
+    def is_shaped(self):
+        return any(d != (0.0, 0.0) for lv in self.levels
+                   for d in lv.get("places", {}).values())
+
+    def shaped(self):
+        names = self.names()
+        idx = {n: i for i, n in enumerate(names)}
+
+        class St:
+            pass
+        st = St()
+        st.H = [[self.height(k, n) for n in names]
+                for k in range(len(self.levels))]
+        st.bases = [lv["base"] for lv in self.levels]
+        return LV.Shaped(
+            st, {i: self.pos(n) for n, i in idx.items()},
+            [tuple(idx[n] for n in r) for r in self.regions],
+            {(k, idx[n]): d for k, lv in enumerate(self.levels)
+             for n, d in lv.get("places", {}).items()})
+
+    def fault_text(self):
+        """None if the map is sound, else what is broken, as the editor
+        says it."""
+        if not self.is_shaped():
+            return None
+        f = self.shaped().fault()
+        if f is None:
+            return None
+        where = ("on level 1" if len(self.levels) == 1
+                 else f"between levels {f[1] + 1} and {f[1] + 2}")
+        return where + {"FLAT": " a region would flatten",
+                        "TURNED": " a region would turn over",
+                        "CROSSING": " a region would cross itself",
+                        "FOLDED": " the map would fold over itself"}[f[0]]
+
+    def set_offs(self, k, offs):
+        """All or none: None if taken, else what would break."""
+        import copy
+        before = copy.deepcopy(self.levels)
+        pl = self.levels[k].setdefault("places", {})
+        for name, d in offs.items():
+            if d == (0.0, 0.0):
+                pl.pop(name, None)
+            else:
+                pl[name] = d
+        bad = self.fault_text()
+        if bad is not None:
+            self.levels = before
+        return bad
+
+    def floor_sound_with(self, moved):
+        """Would the floor plan take these column moves? Every region's
+        area keeps its sign and its size, and no ring crosses itself."""
+        def area2(q):
+            return sum(q[i][0] * q[(i + 1) % len(q)][1]
+                       - q[(i + 1) % len(q)][0] * q[i][1] for i in range(len(q)))
+        now = dict(self.nodes)
+        new = dict(now)
+        new.update(moved)
+        for r in self.regions:
+            a0, a1 = area2([now[n] for n in r]), area2([new[n] for n in r])
+            if abs(a1) < 1e-6 or (a0 > 0) != (a1 > 0):
+                return False
+            if len(r) > 3 and LV.crosses([new[n] for n in r]):
+                return False
+        return True
+
+    def toggle_this_level(self):
+        self.this_only = not self.this_only
+        return (0, 0, f"this level only: moving a node moves it on level "
+                f"{self.cur + 1} alone" if self.this_only
+                else "every level: moving a node moves its whole column")
+
+    def shape_level(self, sel, direction, fine):
+        if len(sel) < 2:
+            return (0, 1, "select two or more nodes to bring in or out")
+        k = self.cur
+        at = {n: self.place_of(k, n) for n in sel}
+        cx = sum(q[0] for q in at.values()) / len(sel)
+        cy = sum(q[1] for q in at.values()) / len(sel)
+        step = 1.01 if fine else 1.05
+        by = step if direction > 0 else 1.0 / step
+        offs = {}
+        for n, q in at.items():
+            x, y = self.pos(n)
+            offs[n] = (cx + (q[0] - cx) * by - x, cy + (q[1] - cy) * by - y)
+        bad = self.set_offs(k, offs)
+        if bad is not None:
+            return (0, 1, "refused: " + bad)
+        return (1, 0, f"level {k + 1}: {len(sel)} nodes "
+                f"{'out' if direction > 0 else 'in'} {'1%' if fine else '5%'}")
+
+    def unshape(self, sel):
+        k = self.cur
+        back = [n for n in sel if self.off(k, n) != (0.0, 0.0)]
+        if not back:
+            return (0, 0, "already over their columns" if sel else "")
+        bad = self.set_offs(k, {n: (0.0, 0.0) for n in back})
+        if bad is not None:
+            return (0, 1, "refused: " + bad)
+        return (1, 0, f"{len(back)} node{'' if len(back) == 1 else 's'} back "
+                f"over {'its column' if len(back) == 1 else 'their columns'} "
+                f"on level {k + 1}")
+
+    def weigh(self, p, z):
+        """{(node name, level): weight} at a point, or None outside."""
+        names = self.names()
+        w = self.shaped().weigh(p, z)
+        if w is None:
+            return None
+        return {(names[i], k): v for (i, k), v in w.items() if abs(v) > 1e-6}
 
     def new_empty(self):
         self.nodes = []          # [name, (x, y)] in id order
@@ -108,7 +235,8 @@ class Editor:
     def three_d(self):
         """Anything only a 3D map has: what the dump shows past 'A'."""
         lv = self.levels
-        return len(lv) > 1 or lv[0]["base"] != 0.0 or bool(lv[0]["heights"])
+        return (len(lv) > 1 or lv[0]["base"] != 0.0 or bool(lv[0]["heights"])
+                or self.is_shaped())
 
     # ---- helpers -------------------------------------------------------
     def names(self):
@@ -541,6 +669,28 @@ class Editor:
         return sorted(out)
 
     def move(self, name, p):
+        # 3B-5d: where the node should be on the CURRENT level.
+        if self.this_only:
+            x, y = self.pos(name)
+            bad = self.set_offs(self.cur, {name: (p[0] - x, p[1] - y)})
+            return (1, 0, "") if bad is None else (0, 1, "move refused: " + bad)
+        if self.is_shaped():
+            d = self.off(self.cur, name)
+            col = (p[0] - d[0], p[1] - d[1])
+            if not self.floor_sound_with({name: col}):
+                return (0, 1, "move refused: a region would invert, flatten "
+                        "or cross itself")
+            was = self.pos(name)
+            for n in self.nodes:
+                if n[0] == name:
+                    n[1] = col
+            bad = self.fault_text()
+            if bad is not None:
+                for n in self.nodes:
+                    if n[0] == name:
+                        n[1] = was
+                return (0, 1, "move refused: " + bad)
+            return (1, 0, "")
         # Single-node moves only in these scripts, and only valid ones.
         for n in self.nodes:
             if n[0] == name:
@@ -592,6 +742,7 @@ class Editor:
             for lv in self.levels:
                 lv["links"].pop(n, None)
                 lv["heights"].pop(n, None)
+                lv.get("places", {}).pop(n, None)
                 lv["values"] = {key: x for key, x in lv["values"].items()
                                 if key[1] != n}
         self.derived = [[d[0], d[1], [s for s in d[2] if s not in gone]]
@@ -965,7 +1116,8 @@ class Editor:
                     + (", ".join(blocked) or "a level starts there")
                     + " would pass the level next to it")
         level = dict(base=base, heights={}, links=copy.deepcopy(self.links),
-                     values=copy.deepcopy(self.levels[k]["values"]))
+                     values=copy.deepcopy(self.levels[k]["values"]),
+                     places=dict(self.levels[k].get("places", {})))
         for nm, h in made.items():
             if h != base:
                 level["heights"][nm] = h
@@ -1500,7 +1652,7 @@ class Editor:
             if owner is None:
                 out.append((o[0], level, len(on), False, 0.0, 0.0, 0.0))
             else:
-                x, y = dict(self.nodes)[owner]
+                x, y = self.place_of(max(level, 0), owner)
                 out.append((o[0], level, len(on), True, x, y,
                             self.height(max(level, 0), owner)))
         return out
@@ -1716,6 +1868,10 @@ class Editor:
             ("newlevel", nd), ("raise", nd and bool(sel)),
             ("movelevel", nd and len(self.levels) > 1),
             ("match", nd and bool(sel)),
+            # round 3B-5d
+            ("thislevel", nd), ("shape", nd and len(sel) >= 2),
+            ("unshape", nd and any(self.off(self.cur, n) != (0.0, 0.0)
+                                   for n in sel)),
             ("removelevel", nd and len(self.levels) > 1), ("view3d", True),
             # round 3A-7
             ("newvalue", nd), ("pickvalue", nd and bool(self.defs)),
@@ -1836,6 +1992,8 @@ class Editor:
                  "C " + (self.current or "-"),
                  "S " + (",".join(self.out_sel) or "-"),
                  "A " + ("1" if self.auto else "0")]
+        if self.this_only:
+            parts.append("T 1")
         if self.defs:
             # Round 3A-7: the values -- the current one, each name and range
             # and fallback -- and on each level the numbers that differ from
@@ -1857,6 +2015,10 @@ class Editor:
                     f"Z{k} {fmt(lv['base'])}"
                     + "".join(f" {n}={fmt(lv['heights'][n])}"
                               for n in self.names() if n in lv["heights"])
+                    + "".join(f" {n}+{fmt(self.off(k, n)[0])},"
+                              f"{fmt(self.off(k, n)[1])}"
+                              for n in self.names()
+                              if self.off(k, n) != (0.0, 0.0))
                     + " K" + "".join(
                         f" {n}>{l[1] if l[0] == 'out' else '~'}:{fmt(l[2])}"
                         for n in self.names() for l in lv["links"].get(n, [])))
@@ -1887,7 +2049,8 @@ LABELS = {"place": "place", "join": "join", "unjoin": "unjoin",
           "flatten": "height", "newvalue": "new value", "editvalue": "value",
           "layout": "lay out", "layoutnodes": "lay out the nodes",
           "joincells": "join the grid cells",
-          "stepvalue": "value", "removevalue": "remove value"}
+          "stepvalue": "value", "removevalue": "remove value",
+          "shape": "shape", "unshape": "back over the column"}
 
 
 class Script:
@@ -1985,7 +2148,25 @@ class Script:
             "room":     lambda: (e.room(), (1, 0, ""))[1],
             "octahedron": lambda: (e.octahedron(), (1, 0, ""))[1],
             "empty":    lambda: (e.new_empty(), (1, 0, ""))[1],
-        }[op]()
+            "thislevel": e.toggle_this_level,
+            "shape":    lambda: e.shape_level(s, args[0], args[1]),
+            "unshape":  lambda: e.unshape(s),
+        }
+        # 3B-5d: on a shaped map, a change to heights, levels or regions that
+        # leaves a slice broken is undone whole, and refused.
+        if op in ("newlevel", "raise", "movelevel", "steplevel", "match",
+                  "flatten", "removelevel", "join", "joincells", "layout",
+                  "layoutnodes") and e.is_shaped():
+            import copy
+            before = copy.deepcopy(e)
+            res = res[op]()
+            if res[0]:
+                bad = e.fault_text()
+                if bad is not None:
+                    self.ed = e = before
+                    res = (0, 1, "refused: " + bad)
+        else:
+            res = res[op]()
         argtxt = ""
         if op == "place":
             argtxt = f" {fmt(args[0][0])} {fmt(args[0][1])}"
@@ -2006,7 +2187,7 @@ class Script:
             argtxt = " \"" + args[0] + "\""
         elif op == "movelevel":
             argtxt = f" {args[0]} {fmt(args[1])}"
-        elif op in ("fill", "raise", "steplevel", "stepvalue"):
+        elif op in ("fill", "raise", "steplevel", "stepvalue", "shape"):
             argtxt = f" {args[0]} {1 if args[1] else 0}"
         elif op == "newlevel":
             argtxt = f" {args[0]}"
@@ -2202,6 +2383,14 @@ class Script:
             + f" SILENCE {fmt(sil)} SEL "
             + ("-" if mine is None else (" ".join(fmt(x) for x in mine) or "-"))
             + f" DOTS {dots}")
+
+    def weigh(self, p, z):
+        """3B-5d: the weights at a point, through the map at its height."""
+        w = self.ed.weigh(p, z)
+        self.out.append(
+            f"WEIGH {fmt(p[0])} {fmt(p[1])} {fmt(z)} EXPECT "
+            + ("OUTSIDE" if w is None else " ".join(
+                f"{n}@{k} {fmt(v)}" for (n, k), v in sorted(w.items()))))
 
     def places(self):
         """3B-2b: each output's place, as the shape message says it."""
@@ -3074,6 +3263,100 @@ def build_levels(out):
     out.append("# it on the ground, so two nodes no longer reach it")
     t.do("levelup")
     t.do("removeoutput")
+    t.end()
+
+    t = Script(out, "shape_level",
+               "3B-5d: a node's own place on a level. 5 and 6 bring the "
+               "selected nodes in and out about their own centre on the "
+               "current level, out and in undoing each other; x puts them "
+               "back over their columns; t turns 'this level only' on, and "
+               "a move then moves a node on that level alone; off, a move "
+               "moves the column, every level's copy with it. What would "
+               "turn a region over is refused. Outputs' places and the "
+               "weights at a point follow the shape; undo, save and open "
+               "keep it")
+    for q in ((0.2, 0.2), (0.8, 0.2), (0.8, 0.8), (0.2, 0.8)):
+        t.do("place", q)
+    t.select("n0", "n1", "n2"); t.do("join")
+    t.select("n0", "n2", "n3"); t.do("join")
+    t.do("newlevel", 1)
+    t.keys()
+    out.append("# one node selected: nothing to bring in or out about")
+    t.select("n2"); t.do("shape", 1, False)
+    out.append("# the whole of level 2 out twice, in once, in a little")
+    t.select("n0", "n1", "n2", "n3")
+    t.keys()
+    t.do("shape", 1, False); t.do("shape", 1, False)
+    t.do("shape", -1, False); t.do("shape", -1, True)
+    t.places()
+    out.append("# half way up the wider level: weighed through the slice")
+    t.weigh((0.3, 0.6), 0.125)
+    out.append("# past the floor plan's edge: inside high up, outside low down")
+    t.weigh((0.805, 0.5), 0.2)
+    t.weigh((0.805, 0.5), 0.02)
+    out.append("# two of them a little further; one back over its column")
+    t.select("n1", "n2"); t.do("shape", 1, False)
+    t.select("n1"); t.keys(); t.do("unshape")
+    t.do("unshape")
+    t.do("undo"); t.do("undo"); t.do("redo")
+    out.append("# this level only: n2 moved on level 2 alone, then on level 1")
+    t.do("thislevel")
+    t.do("move", "n2", (0.95, 0.9))
+    out.append("# dragged across the map: refused, and still where it was")
+    t.do("move", "n2", (0.0, 0.0))
+    t.do("leveldown")
+    t.do("move", "n2", (0.75, 0.75))
+    t.do("thislevel")
+    out.append("# every level: n0's column moved -- each level's copy with it,")
+    out.append("# as far off its column as it was")
+    t.do("move", "n0", (0.25, 0.15))
+    t.do("levelup")
+    t.do("move", "n0", (0.1, 0.1))
+    out.append("# a column the floor plan refuses; then one it takes")
+    t.do("move", "n0", (0.9, 0.9))
+    t.do("leveldown")
+    t.do("move", "n2", (0.4, 0.45))
+    t.places()
+    out.append("# a new level takes the shape of the one it is copied from")
+    t.do("levelup"); t.do("newlevel", 1)
+    t.do("savepair", "shaped"); t.do("empty"); t.do("openpair", "shaped")
+    t.weigh((0.5, 0.5), 0.3)
+    t.end()
+
+    t = Script(out, "shape_sound",
+               "3B-5d: on a shaped map, heights, levels and regions are held "
+               "sound. The top level is pushed half a map to the right, so "
+               "the columns lean; a ramp raised under them is taken while "
+               "it climbs less steeply than they lean, and refused once it "
+               "would fold the map; so are the top level lowered, and a "
+               "level copied in between. A region joined where it would be "
+               "turned over on one level is refused. Each refusal leaves "
+               "everything as it was")
+    for q in ((0.2, 0.2), (0.8, 0.2), (0.8, 0.8), (0.2, 0.8)):
+        t.do("place", q)
+    t.select("n0", "n1", "n2"); t.do("join")
+    t.select("n0", "n2", "n3"); t.do("join")
+    t.do("newlevel", 1)
+    t.do("thislevel")
+    for n, q in (("n1", (1.3, 0.2)), ("n2", (1.3, 0.8)),
+                 ("n0", (0.7, 0.2)), ("n3", (0.7, 0.8))):
+        t.do("move", n, q)
+    t.do("leveldown")
+    t.select("n1", "n2")
+    out.append("# the ramp: two steps are taken, the third would fold the map")
+    t.do("raise", 1, False); t.do("raise", 1, False); t.do("raise", 1, False)
+    out.append("# the top level lowered toward the ramp: refused")
+    t.do("levelup"); t.do("steplevel", -1, False); t.do("steplevel", -1, False)
+    t.do("steplevel", 1, False)
+    out.append("# a level copied in between, under the leaning columns")
+    t.do("leveldown"); t.do("newlevel", 1)
+    out.append("# two new nodes, one moved across on the top level alone; the")
+    out.append("# region they would make with n1 is turned over there")
+    t.do("place", (0.5, 0.05)); t.do("place", (0.65, 0.1))
+    t.do("levelup")
+    t.do("move", "n5", (0.9, 0.6))
+    t.select("n4", "n5", "n1"); t.do("join")
+    t.do("thislevel")
     t.end()
 
     t = Script(out, "speaker_order",

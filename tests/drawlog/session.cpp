@@ -345,6 +345,14 @@ int main() {
     key('s');
     frame("s: back");
 
+    // round 3B-5d: this level only; the whole level out a step; back
+    key('t');
+    frame("t: this level only, said in the panel");
+    key('a'); key('6');
+    frame("6: the selected nodes out on this level");
+    key('x'); key('t');
+    frame("x: back over their columns; t: every level again");
+
     std::fwrite(drawlog().data(), 1, drawlog().size(), stdout);
     return 0;
 }

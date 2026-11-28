@@ -3467,6 +3467,40 @@ Built 2026-11-28. Still nothing in the editor or the player.
   level copied or removed through the new doors: no vector read them;
   three added), each caught now.
 
+### 3B-5d: the editor's model of a node's own place
+
+Built 2026-11-28. The editor can shape a level; it does not draw the shape
+yet (3B-5e) -- the map still shows every node on its column.
+
+- **`t`: this level only**, on or off, said in the panel and the status.
+  Off, a move moves the node's column, every level's copy with it, each as
+  far off its column as it was. On, it moves the node on the current level
+  alone. `Model::move` takes where the node should be on the current
+  level, either way.
+- **`5` `6`**: the selected nodes on the current level in toward, or out
+  from, their own centre there -- 5% a step, 1% with shift (`%` `^`). Out
+  multiplies by 1.05 and in divides by it, so they undo each other. Two or
+  more nodes; all of them is the whole level.
+- **`x`**: the selected nodes back over their columns on this level.
+- **Held sound**: on a shaped map, raising, matching and flattening
+  heights, a level moved, added or removed, and a region joined (by hand,
+  by cell, by layout) are undone whole and refused if a slice would break:
+  "refused: between levels 1 and 2 the map would fold over itself".
+- Outputs' places are their nodes' on their level -- offset included.
+  `Model::weigh(xyz)`, `placeOf(node)`. The file, undo and redo carry the
+  shape; a new level copies it.
+- **The reference** takes its geometry -- is a slice sound, what a point
+  weighs -- from reference_levels' Shaped, itself checked against the
+  kernel in the levels suite; everything else is restated here.
+- **Checked**: two scripts, `shape_level` (36 steps) and `shape_sound`
+  (27): 78 scripts, 1018 steps; 1401 vectors. The keys reach the app (57);
+  the panel holds at every size; three drawlog frames. 20 gates: 641, each
+  caught first time.
+- **Not covered by a refusal**: the soundness wrapper is exercised through
+  heights raised, a level moved, a level added and a region joined. The
+  same wrapper around match, flatten, remove level, join by cell and layout
+  has no vector that makes it refuse.
+
 ## Answered
 
 All as recommended (2026-11-03): the rig is copied into each map; a ring is
@@ -3518,6 +3552,7 @@ the slice that builds the feature, before any file of the new kind exists.
 | **3B-5a** | A node's own place on each level, the geometry: `evaluateMoved`, offsets per level, the slice, weights by the slice at the point's height, the map's edge by height | Python reference with closed forms, 55 vectors, 16 gates |
 | **3B-5b** | Sound slices: `unsound`, `attempt`, `setOffsets` -- flattened, turned over, crossing, folded refused, nothing changed | reference by fitted area and Jacobian, 28 vectors, 9 gates |
 | **3B-5c** | A shaped map in the map file (version 5, `places`), unsound files refused; Map3D's sound doors, `moveColumns`, `nodePlace` | reference-written fixtures, 23 vectors, 14 gates |
+| **3B-5d** | The editor's model: `t` this level only, `5 6` in and out, `x` back over the columns; moves by column or by level; heights, levels and joins held sound | two editor scripts, key and panel checks, 20 gates |
 
 A slice that adds a `.cpp` file says so, and a Project Generator Update comes
 before the build.

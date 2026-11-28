@@ -114,9 +114,9 @@ std::vector<OutputPlace> Model::outputPlaces() const {
         if (o == InvalidNode) continue;
         OutputPlace& p = out[t];
         p.placed = true;
-        const glm::vec2 xy = manifold_.node(o).position;
+        // where its node is on that level: column, offset, height (3B-5d)
         const LevelID k = p.level < 0 ? 0 : LevelID(p.level);
-        p.position = {xy.x, xy.y, map_.levels().height(k, o)};
+        p.position = map_.nodePlace(manifold_, k, o);
     }
     return out;
 }
@@ -677,8 +677,9 @@ LayoutPlan Model::planLayout(glm::vec2 p, const Grid& grid, int size,
     return plan;
 }
 
-Result Model::layout(glm::vec2 p, const Grid& grid, int size, bool triangles,
-                     std::vector<NodeID>* placed, bool join) {
+Result Model::layoutUnchecked(glm::vec2 p, const Grid& grid, int size,
+                              bool triangles, std::vector<NodeID>* placed,
+                              bool join) {
     if (placed) placed->clear();
     const LayoutPlan plan = planLayout(p, grid, size, triangles);
     if (!plan.ok) return refusal(plan.message, 2.5f);
@@ -777,8 +778,8 @@ std::vector<std::vector<GridAddress>> gridCells(const Grid& grid,
     return cells;
 }
 
-Result Model::joinCells(const Selection& sel, const Grid& grid,
-                        bool triangles) {
+Result Model::joinCellsUnchecked(const Selection& sel, const Grid& grid,
+                                 bool triangles) {
     if (grid.mode() == GridMode::Free) {
         return refusal("pick a square, triangular or polar grid first "
                        "(2, 3 or 4)", 2.5f);
@@ -875,7 +876,163 @@ std::vector<NodeID> Model::linedUp(glm::vec2 p, const Grid& grid,
 
 // One operation, all or nothing, checked against FINAL shapes. On refusal
 // nothing changes, so the nodes stay at their last valid positions.
+// ---------------------------------------------------------------------------
+// a node's own place on a level (round 3B-5d)
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// What would have broken, as the editor says it. Levels are counted from 1,
+// as everywhere on screen.
+std::string faultText(const Levels::SliceFault& f, std::size_t levels) {
+    const std::string where = levels == 1
+        ? "on level 1"
+        : "between levels " + std::to_string(f.below + 1) + " and "
+          + std::to_string(f.below + 2);
+    switch (f.kind) {
+        case Levels::SliceFault::Flat:
+            return where + " a region would flatten";
+        case Levels::SliceFault::TurnedOver:
+            return where + " a region would turn over";
+        case Levels::SliceFault::Crossing:
+            return where + " a region would cross itself";
+        default:
+            return where + " the map would fold over itself";
+    }
+}
+
+} // namespace
+
+template <typename Op> Result Model::soundly(Op op) {
+    if (!map_.levels().shaped()) return op();
+    const Model before = *this;
+    const Result done = op();
+    if (!done.changed) return done;
+    const Levels::SliceFault fault = map_.levels().unsound(manifold_);
+    if (!fault) return done;
+    *this = before;
+    return refusal("refused: " + faultText(fault, map_.count()), 3.0f);
+}
+
+Result Model::newLevel(bool above) {
+    return soundly([&] { return newLevelUnchecked(above); });
+}
+Result Model::raise(const Selection& sel, int direction, bool fine) {
+    return soundly([&] { return raiseUnchecked(sel, direction, fine); });
+}
+Result Model::moveLevel(LevelID k, float base) {
+    return soundly([&] { return moveLevelUnchecked(k, base); });
+}
+Result Model::matchHeights(const Selection& sel) {
+    return soundly([&] { return matchHeightsUnchecked(sel); });
+}
+Result Model::flattenHeights(const Selection& sel) {
+    return soundly([&] { return flattenHeightsUnchecked(sel); });
+}
+Result Model::removeLevel() {
+    return soundly([&] { return removeLevelUnchecked(); });
+}
+Result Model::join(const Selection& sel) {
+    return soundly([&] { return joinUnchecked(sel); });
+}
+Result Model::joinCells(const Selection& sel, const Grid& grid,
+                        bool triangles) {
+    return soundly([&] { return joinCellsUnchecked(sel, grid, triangles); });
+}
+Result Model::layout(glm::vec2 p, const Grid& grid, int size, bool triangles,
+                     std::vector<NodeID>* placed, bool join) {
+    return soundly([&] {
+        return layoutUnchecked(p, grid, size, triangles, placed, join); });
+}
+
+Result Model::toggleThisLevel() {
+    thisLevelOnly_ = !thisLevelOnly_;
+    Result r;
+    r.message = thisLevelOnly_
+        ? "this level only: moving a node moves it on level "
+          + std::to_string(level_ + 1) + " alone"
+        : "every level: moving a node moves its whole column";
+    r.seconds = 3.0f;
+    return r;
+}
+
+Result Model::shapeLevel(const Selection& sel, int direction, bool fine) {
+    if (sel.size() < 2) {
+        return refusal("select two or more nodes to bring in or out", 2.5f);
+    }
+    glm::vec2 centre(0.0f);
+    for (NodeID id : sel.nodes()) centre += placeOf(id) / float(sel.size());
+    const float step = fine ? 1.01f : 1.05f;
+    const float by = direction > 0 ? step : 1.0f / step;
+    std::vector<std::pair<NodeID, glm::vec2>> offs;
+    for (NodeID id : sel.nodes()) {
+        const glm::vec2 to = centre + (placeOf(id) - centre) * by;
+        offs.emplace_back(id, to - manifold_.node(id).position);
+    }
+    Levels::SliceFault why;
+    if (!map_.setOffsets(manifold_, level_, offs, &why)) {
+        return refusal("refused: " + faultText(why, map_.count()), 3.0f);
+    }
+    return changed("level " + std::to_string(level_ + 1) + ": "
+                   + plural(sel.size(), " node", " nodes")
+                   + (direction > 0 ? " out " : " in ")
+                   + (fine ? "1%" : "5%"), 2.0f);
+}
+
+Result Model::unshape(const Selection& sel) {
+    std::vector<std::pair<NodeID, glm::vec2>> offs;
+    for (NodeID id : sel.nodes()) {
+        if (map_.levels().shaped(level_, id)) offs.emplace_back(id, glm::vec2(0.0f));
+    }
+    if (offs.empty()) {
+        Result r;
+        r.message = sel.empty() ? "" : "already over their columns";
+        return r;
+    }
+    Levels::SliceFault why;
+    if (!map_.setOffsets(manifold_, level_, offs, &why)) {
+        return refusal("refused: " + faultText(why, map_.count()), 3.0f);
+    }
+    return changed(plural(offs.size(), " node", " nodes")
+                   + " back over " + (offs.size() == 1 ? "its column" : "their columns")
+                   + " on level " + std::to_string(level_ + 1), 2.0f);
+}
+
 Result Model::move(const std::vector<std::pair<NodeID, glm::vec2>>& moves) {
+    // On the current level alone: each node's offset from its column.
+    if (thisLevelOnly_) {
+        std::vector<std::pair<NodeID, glm::vec2>> offs;
+        for (const auto& mv : moves) {
+            if (mv.first >= manifold_.nodeCount()) return Result{};
+            offs.emplace_back(mv.first,
+                              mv.second - manifold_.node(mv.first).position);
+        }
+        Levels::SliceFault why;
+        if (!map_.setOffsets(manifold_, level_, offs, &why)) {
+            return refusal("move refused: " + faultText(why, map_.count()), 2.0f);
+        }
+        Result r;
+        r.changed = true;
+        return r;
+    }
+    // A shaped map: the columns, each node kept as far off its column as it
+    // is on the current level; refused if any slice would break.
+    if (map_.levels().shaped()) {
+        std::vector<std::pair<NodeID, glm::vec2>> cols;
+        for (const auto& mv : moves) {
+            cols.emplace_back(mv.first,
+                              mv.second - map_.levels().offset(level_, mv.first));
+        }
+        Levels::SliceFault why;
+        if (!map_.moveColumns(manifold_, cols, &why)) {
+            return refusal(why ? "move refused: " + faultText(why, map_.count())
+                               : "move refused: a region would invert, "
+                                 "flatten or cross itself", why ? 2.0f : 1.5f);
+        }
+        Result r;
+        r.changed = true;
+        return r;
+    }
     if (!manifold_.setNodePositions(moves)) {
         return refusal(
             "move refused: a region would invert, flatten or cross itself",
@@ -894,7 +1051,7 @@ Result Model::move(const std::vector<std::pair<NodeID, glm::vec2>>& moves) {
 // Angle order recovers every convex shape and every star, but not an L -- for
 // an L it makes a different ring that is still a legal region. A click-ordered
 // ring that crosses itself is REFUSED with the reason, never quietly re-sorted.
-Result Model::join(const Selection& sel) {
+Result Model::joinUnchecked(const Selection& sel) {
     if (sel.size() < 3) {
         return refusal("select at least three nodes to join", 2.0f);
     }
@@ -1515,7 +1672,7 @@ Result Model::switchLevel(int direction) {
     return r;
 }
 
-Result Model::newLevel(bool above) {
+Result Model::newLevelUnchecked(bool above) {
     const Levels& lv = map_.levels();
     const LevelID n = lv.count();
     const float b = lv.base(level_);
@@ -1600,7 +1757,7 @@ Result Model::newLevel(bool above) {
     return changed(msg, 2.5f);
 }
 
-Result Model::raise(const Selection& sel, int direction, bool fine) {
+Result Model::raiseUnchecked(const Selection& sel, int direction, bool fine) {
     if (sel.empty()) return Result{};
     const Levels& lv = map_.levels();
     const float unit = fine ? 0.01f : 0.05f;
@@ -1790,7 +1947,7 @@ Result Model::goToLevel(LevelID k) {
     return r;
 }
 
-Result Model::moveLevel(LevelID k, float base) {
+Result Model::moveLevelUnchecked(LevelID k, float base) {
     if (k >= map_.count()) return Result{};
     const float dz = base - map_.levels().base(k);
     if (dz == 0.0f) return Result{};
@@ -1823,7 +1980,7 @@ Result Model::stepLevel(int direction, bool fine) {
     return moveLevel(level_, next * unit);
 }
 
-Result Model::matchHeights(const Selection& sel) {
+Result Model::matchHeightsUnchecked(const Selection& sel) {
     if (sel.size() < 2) {
         return refusal("select the node to match first, then the others", 2.5f);
     }
@@ -1861,7 +2018,7 @@ Result Model::matchHeights(const Selection& sel) {
                    + name + " (" + offset(h0 - lv.base(level_)) + ")", 2.5f);
 }
 
-Result Model::flattenHeights(const Selection& sel) {
+Result Model::flattenHeightsUnchecked(const Selection& sel) {
     if (sel.empty()) return Result{};
     const Levels& lv = map_.levels();
     const float base = lv.base(level_);
@@ -1889,7 +2046,7 @@ Result Model::flattenHeights(const Selection& sel) {
                    + " back to the level's start", 2.5f);
 }
 
-Result Model::removeLevel() {
+Result Model::removeLevelUnchecked() {
     const LevelID n = map_.count();
     if (n == 1) return refusal("a map has at least one level", 2.5f);
     const LevelID gone = level_;

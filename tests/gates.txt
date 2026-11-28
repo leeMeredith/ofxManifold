@@ -2677,8 +2677,8 @@ nl: yes
 
 gate: An output's owner height read on the current level
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
-find:         p.position = {xy.x, xy.y, map_.levels().height(k, o)};
-replace:         p.position = {xy.x, xy.y, map_.levels().height(level_, o)}; (void)k;
+find:         p.position = map_.nodePlace(manifold_, k, o);
+replace:         p.position = map_.nodePlace(manifold_, level_, o); (void)k;
 
 gate: A node's own output is any it feeds
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
@@ -3308,4 +3308,109 @@ gate: A node's place forgets its height
 file: src/mapping/ofxManifoldMap3D.h
 find:         return glm::vec3(xy.x, xy.y, levels_.height(k, n));
 replace:         return glm::vec3(xy.x, xy.y, levels_.base(k));
+
+# ---- round 3B-5d: the editor's model of a node's own place ----
+
+gate: 5d: a change on a shaped map is never checked
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     const Levels::SliceFault fault = map_.levels().unsound(manifold_);
+replace:     const Levels::SliceFault fault{};
+
+gate: 5d: an unsound change is refused but kept
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     *this = before;\n    return refusal("refused: " + faultText(fault, map_.count()), 3.0f);
+replace:     return refusal("refused: " + faultText(fault, map_.count()), 3.0f);
+nl: yes
+
+gate: 5d: heights raised without the soundness check
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     return soundly([&] { return raiseUnchecked(sel, direction, fine); });
+replace:     return raiseUnchecked(sel, direction, fine);
+
+gate: 5d: a level moved without the soundness check
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     return soundly([&] { return moveLevelUnchecked(k, base); });
+replace:     return moveLevelUnchecked(k, base);
+
+gate: 5d: a new level without the soundness check
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     return soundly([&] { return newLevelUnchecked(above); });
+replace:     return newLevelUnchecked(above);
+
+gate: 5d: a region joined without the soundness check
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     return soundly([&] { return joinUnchecked(sel); });
+replace:     return joinUnchecked(sel);
+
+gate: 5d: this level only moves the column
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     if (thisLevelOnly_) {\n        std::vector<std::pair<NodeID, glm::vec2>> offs;
+replace:     if (false) {\n        std::vector<std::pair<NodeID, glm::vec2>> offs;
+nl: yes
+
+gate: 5d: a column moved forgets how far off it the node is
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:                               mv.second - map_.levels().offset(level_, mv.first));
+replace:                               mv.second);
+
+gate: 5d: nodes brought in about their columns' centre
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     for (NodeID id : sel.nodes()) centre += placeOf(id) / float(sel.size());
+replace:     for (NodeID id : sel.nodes()) centre += manifold_.node(id).position / float(sel.size());
+
+gate: 5d: in does not undo out
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     const float by = direction > 0 ? step : 1.0f / step;
+replace:     const float by = direction > 0 ? step : 2.0f - step;
+
+gate: 5d: the fine step is the coarse one
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     const float step = fine ? 1.01f : 1.05f;
+replace:     const float step = fine ? 1.05f : 1.05f;
+
+gate: 5d: one node brought in or out
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     if (sel.size() < 2) {\n        return refusal("select two or more nodes to bring in or out", 2.5f);
+replace:     if (sel.size() < 1) {\n        return refusal("select two or more nodes to bring in or out", 2.5f);
+nl: yes
+
+gate: 5d: back over the column leaves the node off it
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:         if (map_.levels().shaped(level_, id)) offs.emplace_back(id, glm::vec2(0.0f));
+replace:         if (map_.levels().shaped(level_, id)) offs.emplace_back(id, glm::vec2(0.01f));
+
+gate: 5d: this level only cannot be turned off
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     thisLevelOnly_ = !thisLevelOnly_;
+replace:     thisLevelOnly_ = true;
+
+gate: 5d: a refusal names the wrong levels
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:         : "between levels " + std::to_string(f.below + 1) + " and "
+replace:         : "between levels " + std::to_string(f.below) + " and "
+
+gate: 5d: bring in or out lit with one node
+file: ofxManifoldEditor/src/ofxManifoldEditorKeys.cpp
+find:               !drag && sel.size() >= 2,
+replace:               !drag && sel.size() >= 1,
+
+gate: 5d: back over the column lit with nothing off it
+file: ofxManifoldEditor/src/ofxManifoldEditorKeys.cpp
+find:               !drag && offColumn,
+replace:               !drag,
+
+gate: 5d: the shape keys answer nothing
+file: example-editor/src/ofApp.cpp
+find:     case '5': case '6': case '%': case '^':         return "shape";
+replace:     case '\x07':                                    return "shape";
+
+gate: 5d: t answers nothing
+file: example-editor/src/ofApp.cpp
+find:     case 't':                                       return "thislevel";
+replace:     case '\x06':                                    return "thislevel";
+
+gate: 5d: x answers nothing
+file: example-editor/src/ofApp.cpp
+find:     case 'x':                                       return "unshape";
+replace:     case '\x05':                                    return "unshape";
 

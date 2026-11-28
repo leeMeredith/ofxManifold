@@ -99,6 +99,7 @@ std::string dump(const Model& md) {
         o << (k ? "," : "") << mp.targetName(md.selectedOutputs()[k]);
     }
     o << " | A " << (md.autoOutput() ? "1" : "0");
+    if (md.thisLevelOnly()) o << " | T 1";       // round 3B-5d
 
     // Round 3A-6: anything only a 3D map has -- more than one level, a level
     // not starting at 0, a bent node -- and then every level, bottom first:
@@ -109,6 +110,7 @@ std::string dump(const Model& md) {
     for (NodeID i = 0; i < m.nodeCount(); ++i) {
         if (lv.bent(0, i)) threeD = true;
     }
+    if (lv.shaped()) threeD = true;              // a node off its column
     // Round 3A-7: the values -- the current one, each name, range and
     // fallback -- and on each level the numbers that differ from the fallback.
     if (!map.valueSet().empty()) {
@@ -141,6 +143,12 @@ std::string dump(const Model& md) {
         for (NodeID i = 0; i < m.nodeCount(); ++i) {
             if (lv.bent(k, i)) {
                 o << " " << m.node(i).name << "=" << num(lv.height(k, i));
+            }
+        }
+        for (NodeID i = 0; i < m.nodeCount(); ++i) {
+            if (lv.shaped(k, i)) {
+                o << " " << m.node(i).name << "+" << num(lv.offset(k, i).x)
+                  << "," << num(lv.offset(k, i).y);
             }
         }
         o << " K";
@@ -262,6 +270,7 @@ std::string label(const std::string& op) {
         {"room", "room example"}, {"octahedron", "octahedron example"},
         {"empty", "new map"}, {"move", "move"}, {"openpair", "open"},
         {"newlevel", "new level"}, {"raise", "height"},
+        {"shape", "shape"}, {"unshape", "back over the column"},
         {"removelevel", "remove level"}, {"movelevel", "move level"},
         {"steplevel", "move level"}, {"match", "height"},
         {"flatten", "height"}, {"newvalue", "new value"}, {"editvalue", "value"},
@@ -392,6 +401,12 @@ int main(int argc, char** argv) {
                     return m.toggleOutput(m.mapping().findTarget(nm)); };
             }
             else if (lastOp == "auto")    op = [&](Model& m) { return m.toggleAutoOutput(); };
+            else if (lastOp == "thislevel") op = [&](Model& m) { return m.toggleThisLevel(); };
+            else if (lastOp == "shape") {
+                int dir, fine; in >> dir >> fine;
+                op = [&, dir, fine](Model& m) { return m.shapeLevel(sel, dir, fine != 0); };
+            }
+            else if (lastOp == "unshape") op = [&](Model& m) { return m.unshape(sel); };
             else if (lastOp == "move") {
                 std::string nm; float x, y; in >> nm >> x >> y;
                 op = [&, nm, x, y](Model& m) {
@@ -698,6 +713,31 @@ int main(int argc, char** argv) {
                     why << "one level, but the 3D chart differs from the 2D";
                 }
             }
+        } else if (kind == "WEIGH") {
+            // Round 3B-5d: the weights at a point, through the map at its
+            // own height.
+            float x, y, z; in >> x >> y >> z;
+            std::string kw, want, tok;
+            in >> kw;
+            while (in >> tok) want += (want.empty() ? "" : " ") + tok;
+            const Evaluation3D e = md.weigh(glm::vec3(x, y, z));
+            std::map<std::pair<std::string, LevelID>, float> by;
+            for (const auto& w : e.weights) {
+                if (std::fabs(w.weight) > 1e-6f) {
+                    by[{md.manifold().node(w.node).name, w.level}] += w.weight;
+                }
+            }
+            std::string got = e.inside ? "" : "OUTSIDE";
+            for (const auto& kv : by) {
+                got += (got.empty() ? "" : " ") + kv.first.first + "@"
+                     + std::to_string(kv.first.second) + " " + num(kv.second);
+            }
+            if (ok && !sameState(want, got)) {
+                ok = false;
+                why << "WEIGH after step " << step << ":\n      want "
+                    << want << "\n      got  " << got;
+            }
+
         } else if (kind == "PLACES" || kind == "OWN" || kind == "LABELS") {
             // Round 3B-2b: each output's place (the shape message), and each
             // node's own output on the current level (its name's colour).
