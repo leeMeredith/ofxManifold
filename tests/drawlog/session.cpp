@@ -353,6 +353,15 @@ int main() {
     key('x'); key('t');
     frame("x: back over their columns; t: every level again");
 
+    // round 3B-5e: the shape drawn -- the current level's own plan, the
+    // other level faint beneath it, and in the 3D view
+    key('n'); key('a'); key('6'); key('6');
+    frame("level 2 wider: drawn where its nodes are, level 1 faint under it");
+    hold(OF_KEY_COMMAND); key('3'); release(OF_KEY_COMMAND);
+    frame("the 3D view: the upper level wider than the lower");
+    key(OF_KEY_DOWN);
+    frame("level 1: its own shape, level 2 faint and wider");
+
     std::fwrite(drawlog().data(), 1, drawlog().size(), stdout);
     return 0;
 }

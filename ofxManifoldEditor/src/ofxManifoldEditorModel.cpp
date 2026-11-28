@@ -945,6 +945,22 @@ Result Model::layout(glm::vec2 p, const Grid& grid, int size, bool triangles,
         return layoutUnchecked(p, grid, size, triangles, placed, join); });
 }
 
+Manifold2D Model::levelPlan() const {
+    Manifold2D plan = manifold_;
+    if (!map_.levels().shaped()) return plan;
+    std::vector<std::pair<NodeID, glm::vec2>> at;
+    for (NodeID n = 0; n < plan.nodeCount(); ++n) at.emplace_back(n, placeOf(n));
+    plan.setNodePositions(at);          // sound, so the floor plan's rule holds
+    return plan;
+}
+
+Evaluation Model::floorAt(glm::vec3 p, RegionID hint) const {
+    const glm::vec2 xy(p.x, p.y);
+    const Levels& lv = map_.levels();
+    if (!lv.shaped()) return manifold_.evaluate(xy, hint);
+    return lv.floorAtPosition(manifold_, xy, lv.positionAt(manifold_, xy, p.z, hint), hint);
+}
+
 Result Model::toggleThisLevel() {
     thisLevelOnly_ = !thisLevelOnly_;
     Result r;
@@ -2177,7 +2193,10 @@ std::vector<LinkLine> linkLines(const Model& model, const Selection& sel) {
 }
 
 glm::vec2 linkPoint(const Model& model, const LinkLine& line, float t) {
-    const Manifold2D& m = model.manifold();
+    return linkPoint(model.manifold(), line, t);
+}
+
+glm::vec2 linkPoint(const Manifold2D& m, const LinkLine& line, float t) {
     const NodeID lo = std::min(line.from, line.to);
     const NodeID hi = std::max(line.from, line.to);
     const glm::vec2 p = m.node(lo).position, q = m.node(hi).position;

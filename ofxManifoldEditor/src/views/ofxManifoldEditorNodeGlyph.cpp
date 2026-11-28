@@ -46,7 +46,7 @@ float nodeRadius(const Manifold2D& manifold, NodeID id) {
 void drawNode(const Scene& s, NodeID id) {
     const Model&      model     = *s.model;
     const Selection&  selection = *s.selection;
-    const Manifold2D& manifold  = model.manifold();
+    const Manifold2D& manifold  = s.plan ? *s.plan : model.manifold();
     const Mapping&    mapping   = model.mapping();
     const Evaluation& evaluation = *s.evaluation;
     const ofxManifoldRenderer* renderer = s.renderer;
@@ -134,7 +134,7 @@ void drawNode(const Scene& s, NodeID id) {
 void drawHalo(const Scene& s, NodeID id, float weight) {
     const Model&      model     = *s.model;
     const Selection&  selection = *s.selection;
-    const Manifold2D& manifold  = model.manifold();
+    const Manifold2D& manifold  = s.plan ? *s.plan : model.manifold();
     const Mapping&    mapping   = model.mapping();
     const Evaluation& evaluation = *s.evaluation;
     const ofxManifoldRenderer* renderer = s.renderer;

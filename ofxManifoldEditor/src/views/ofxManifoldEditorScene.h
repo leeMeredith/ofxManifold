@@ -38,6 +38,10 @@ struct Scene {
     const ofxManifoldRenderer* renderer   = nullptr;
     const Evaluation*          evaluation = nullptr;
     const Text*                text       = nullptr;
+    // The current level's own plan (round 3B-5e): every node where it is on
+    // that level -- Model::levelPlan(), which the renderer must be drawing
+    // too. Null: the floor plan, as before a level could have a shape.
+    const Manifold2D*          plan       = nullptr;
     glm::vec2 listeningPoint{0.5f, 0.5f};
     // Its height (round 3A-6): on the current level unless audition has
     // moved it up or down.

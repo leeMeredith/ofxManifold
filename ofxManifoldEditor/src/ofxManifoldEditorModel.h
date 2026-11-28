@@ -219,6 +219,14 @@ public:
     Result shapeLevel(const Selection& sel, int direction, bool fine);
     // The selected nodes on the current level back over their columns.
     Result unshape(const Selection& sel);
+    // The current level's own plan (round 3B-5e): the floor plan with every
+    // node where it is on this level. What the map draws and the mouse
+    // picks from; on a map with no node off its column, the floor plan.
+    Manifold2D levelPlan() const;
+    // The floor plan's evaluation of (x, y) in the slice at height z: what
+    // the views' halos and the listening functions take. Fed to
+    // levels().evaluate() with the same z it gives weigh()'s weights.
+    Evaluation floorAt(glm::vec3 p, RegionID hint = InvalidRegion) const;
     // The weights at a point, through the floor plan at its own height.
     Evaluation3D weigh(glm::vec3 p) const { return map_.evaluate(manifold_, p); }
 
@@ -486,6 +494,8 @@ std::vector<LinkLine> linkLines(const Model& model, const Selection& sel);
 // editor draws the line by sampling this, and puts the percentage near the
 // sender, where lines leaving one node fan apart, instead of at the middle.
 glm::vec2 linkPoint(const Model& model, const LinkLine& line, float t);
+// The same on a level's own plan (3B-5e): the nodes where that plan has them.
+glm::vec2 linkPoint(const Manifold2D& plan, const LinkLine& line, float t);
 
 } // namespace editor
 } // namespace ofxManifold

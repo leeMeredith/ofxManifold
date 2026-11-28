@@ -98,6 +98,10 @@ void ofApp::update() {
     // once, without holding space. Audition only decides what a drag does.
     // The hint is forgotten every frame, since an edit between frames can
     // renumber regions (D-015: at editor sizes the scan costs nothing).
+    // What is drawn and picked from is the current level's own plan (round
+    // 3B-5e): every node where it is on this level. Kept at one address, so
+    // the renderer and the evaluator read it as it changes.
+    shown = model.levelPlan();
     evaluator->reset();
     evaluation = evaluator->evaluate(auditionPoint);
 
@@ -113,8 +117,12 @@ void ofApp::update() {
         // The level the point reaches becomes the one shown -- its names,
         // colours and bends on the map -- and stays when audition ends
         // (3B-2e), as example-osc follows its point.
+        // Between levels the map is the shape of the slice at this height.
+        evaluation = model.floorAt(glm::vec3(auditionPoint, auditionZ));
         const LevelID reached = levelReached(model, evaluation, auditionZ);
         if (reached != model.currentLevel()) model.goToLevel(reached);
+    } else if (zFree) {
+        evaluation = model.floorAt(glm::vec3(auditionPoint, auditionZ));
     }
     if (!zFree) auditionZ = listenStart(model, evaluation);
     if (refusedFlash > 0.0f) refusedFlash -= 1.0f / 60.0f;
@@ -139,6 +147,7 @@ void ofApp::draw() {
     sc.selection = &selection;
     sc.renderer = renderer.get();
     sc.evaluation = &evaluation;
+    sc.plan = &shown;
     sc.text = &text;
     sc.listeningPoint = auditionPoint;
     sc.listeningZ = auditionZ;
@@ -300,11 +309,12 @@ void ofApp::redo() {
 // renderer and evaluator are rebuilt, and the selection cleared, since it
 // holds NodeIDs of a map that no longer exists.
 void ofApp::adopt() {
-    renderer = std::make_unique<ofxManifoldRenderer>(manifold);
+    shown = model.levelPlan();
+    renderer = std::make_unique<ofxManifoldRenderer>(shown);
     // Nodes are drawn here, not by the renderer: their shape and fill come
     // from the MAPPING, which the renderer deliberately knows nothing about.
     renderer->style.drawNodes = false;
-    evaluator = std::make_unique<Evaluator>(manifold);
+    evaluator = std::make_unique<Evaluator>(shown);
     evaluation = Evaluation{};
     selection.clear();
     dragging = false;
@@ -321,7 +331,7 @@ void ofApp::placeAt(glm::vec2 p) {
 NodeID ofApp::nodeAt(glm::vec2 screen) const {
     const float grab = 10.0f;
     for (std::size_t i = 0; i < manifold.nodeCount(); ++i) {
-        const glm::vec2 p = renderer->toScreen(manifold.node(NodeID(i)).position);
+        const glm::vec2 p = renderer->toScreen(shown.node(NodeID(i)).position);
         if (glm::distance(p, screen) <= grab) return NodeID(i);
     }
     return InvalidNode;
@@ -397,12 +407,12 @@ void ofApp::mousePressed(int x, int y, int) {
 
     dragging = true;
     anchor = hit;
-    const glm::vec2 anchorPos = manifold.node(anchor).position;
+    const glm::vec2 anchorPos = shown.node(anchor).position;
     // Where on the node it was grabbed, so it does not jump to the cursor.
     grabOffset = anchorPos - renderer->toManifold(screen);
     dragFrom.clear();
     for (NodeID id : selection.nodes()) {
-        dragFrom.push_back(manifold.node(id).position);
+        dragFrom.push_back(shown.node(id).position);
     }
     anchorAddr = grid.snap(anchorPos).address;
     // A drag is one undo step, not one per frame: the state it began from is
@@ -506,7 +516,7 @@ void ofApp::mouseReleased(int x, int y, int) {
         const float y1 = std::max(pressScreen.y, screen.y);
         for (std::size_t i = 0; i < manifold.nodeCount(); ++i) {
             const NodeID id = NodeID(i);
-            const glm::vec2 p = renderer->toScreen(manifold.node(id).position);
+            const glm::vec2 p = renderer->toScreen(shown.node(id).position);
             if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) {
                 selection.addFromBox(id);
             }

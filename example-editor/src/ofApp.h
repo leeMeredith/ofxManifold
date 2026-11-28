@@ -116,6 +116,8 @@ private:
     ofxManifold::editor::Selection selection;
     ofxManifold::editor::History   history;
     const ofxManifold::Manifold2D& manifold      = model.manifold();
+    // The current level's own plan (3B-5e): what is drawn and picked from.
+    ofxManifold::Manifold2D shown;
 
     // ---- state: drawing and listening --------------------------------------
     std::unique_ptr<ofxManifoldRenderer>    renderer;

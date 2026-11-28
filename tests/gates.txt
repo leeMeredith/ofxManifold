@@ -3414,3 +3414,15 @@ file: example-editor/src/ofApp.cpp
 find:     case 'x':                                       return "unshape";
 replace:     case '\x05':                                    return "unshape";
 
+# ---- round 3B-5e: what the views are given ----
+
+gate: 5e: the level's plan is the floor plan
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     plan.setNodePositions(at);          // sound, so the floor plan's rule holds
+replace:     (void)at;
+
+gate: 5e: the slice's floor evaluation is the floor plan's
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     if (!lv.shaped()) return manifold_.evaluate(xy, hint);
+replace:     if (true) return manifold_.evaluate(xy, hint);
+

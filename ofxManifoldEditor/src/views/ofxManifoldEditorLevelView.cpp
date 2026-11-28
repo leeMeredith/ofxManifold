@@ -43,7 +43,8 @@ void drawLevelView(const Scene& s, ofEasyCam& cam, const ofRectangle& area) {
         return glm::vec3((p.x - 0.5f) * S, (z - zMid) * S, -(p.y - 0.5f) * S);
     };
     auto nodeAt = [&](LevelID k, NodeID i) {
-        return at(m.node(i).position, lv.height(k, i));
+        // where the node is on that level: off its column, if it is (3B-5e)
+        return at(lv.place(m, k, i), lv.height(k, i));
     };
 
     ofPushStyle();

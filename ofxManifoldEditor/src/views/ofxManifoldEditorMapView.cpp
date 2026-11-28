@@ -135,7 +135,7 @@ void drawLinedUp(const Scene& s, const GridLook& look) {
     ofSetLineWidth(1.0f);
     ofSetColor(140, 156, 190, 130);
     for (NodeID n : look.lined) {
-        const glm::vec2 q = s.renderer->toScreen(s.model->manifold().node(n).position);
+        const glm::vec2 q = s.renderer->toScreen((s.plan ? *s.plan : s.model->manifold()).node(n).position);
         ofDrawCircle(q.x, q.y, 10.0f);
     }
     ofPopStyle();
@@ -154,7 +154,7 @@ void drawLinedUp(const Scene& s, const GridLook& look) {
 void drawLinks(const Scene& s) {
     const Model&      model     = *s.model;
     const Selection&  selection = *s.selection;
-    const Manifold2D& manifold  = model.manifold();
+    const Manifold2D& manifold  = s.plan ? *s.plan : model.manifold();
     const Mapping&    mapping   = model.mapping();
     const Evaluation& evaluation = *s.evaluation;
     const ofxManifoldRenderer* renderer = s.renderer;
@@ -180,7 +180,7 @@ void drawLinks(const Scene& s) {
         std::vector<glm::vec2> pts;
         for (int k = 0; k <= 40; ++k) {
             const glm::vec2 p =
-                renderer->toScreen(linkPoint(model, l, float(k) / 40.0f));
+                renderer->toScreen(linkPoint(manifold, l, float(k) / 40.0f));
             if (glm::distance(p, a) < pullA || glm::distance(p, b) < pullB) {
                 continue;
             }
@@ -210,13 +210,13 @@ void drawLinks(const Scene& s) {
         if (selection.size() == 1 && l.heavy) {
             // Near the sender, nudged off the line to the outside of the arc.
             const glm::vec2 at =
-                renderer->toScreen(linkPoint(model, l, 0.25f));
+                renderer->toScreen(linkPoint(manifold, l, 0.25f));
             const glm::vec2 ahead =
-                renderer->toScreen(linkPoint(model, l, 0.30f));
+                renderer->toScreen(linkPoint(manifold, l, 0.30f));
             glm::vec2 dir = ahead - at;
             const float dl = glm::length(dir);
             dir = dl > 0.0f ? dir / dl : glm::vec2(1.0f, 0.0f);
-            const glm::vec2 mid = renderer->toScreen(linkPoint(model, l, 0.5f));
+            const glm::vec2 mid = renderer->toScreen(linkPoint(manifold, l, 0.5f));
             glm::vec2 out(-dir.y, dir.x);
             if (glm::dot(out, mid - (a + b) * 0.5f) < 0.0f) out = -out;
             const glm::vec2 tp = at + out * 10.0f;
@@ -259,7 +259,7 @@ void drawLayoutPreview(const Scene& s) {
 
 void drawOffsets(const Scene& s) {
     const Model& model = *s.model;
-    const Manifold2D& manifold = model.manifold();
+    const Manifold2D& manifold = s.plan ? *s.plan : model.manifold();
     const Levels& lv = model.map3d().levels();
     const LevelID k = model.currentLevel();
     const float lh = s.text->lineHeight();
@@ -282,7 +282,7 @@ void drawValues(const Scene& s) {
     const Model& model = *s.model;
     const std::size_t v = model.currentValue();
     if (v == Model::NoValue) return;
-    const Manifold2D& manifold = model.manifold();
+    const Manifold2D& manifold = s.plan ? *s.plan : model.manifold();
     const float lh = s.text->lineHeight(), cw = s.text->charWidth();
     ofPushStyle();
     ofSetColor(200, 190, 240);
@@ -354,10 +354,39 @@ void drawLevelColumn(const Scene& s) {
     ofPopStyle();
 }
 
+// The other levels' own plans, faint, under the current one (round 3B-5e):
+// each region's outline where that level has its nodes. Only on a map with
+// a node off its column -- otherwise every level lies under the one shown.
+static void drawOtherLevels(const Scene& s) {
+    const Model& model = *s.model;
+    const Levels& lv = model.map3d().levels();
+    if (!lv.shaped()) return;
+    const Manifold2D& floor = model.manifold();
+    ofPushStyle();
+    ofNoFill();
+    ofSetLineWidth(1.0f);
+    for (LevelID k = 0; k < lv.count(); ++k) {
+        if (k == model.currentLevel()) continue;
+        // Levels above a shade lighter than levels below.
+        if (k > model.currentLevel()) ofSetColor(120, 128, 150, 110);
+        else                          ofSetColor(84, 90, 108, 110);
+        for (RegionID r = 0; r < floor.regionCount(); ++r) {
+            const auto& ids = floor.region(r).ids();
+            for (std::size_t i = 0; i < ids.size(); ++i) {
+                const glm::vec2 a = s.renderer->toScreen(lv.place(floor, k, ids[i]));
+                const glm::vec2 b = s.renderer->toScreen(
+                    lv.place(floor, k, ids[(i + 1) % ids.size()]));
+                ofDrawLine(a.x, a.y, b.x, b.y);
+            }
+        }
+    }
+    ofPopStyle();
+}
+
 void drawMap(const Scene& s, const GridLook& look, const MapOverlay& o) {
     const Model&      model     = *s.model;
     const Selection&  selection = *s.selection;
-    const Manifold2D& manifold  = model.manifold();
+    const Manifold2D& manifold  = s.plan ? *s.plan : model.manifold();
     const Mapping&    mapping   = model.mapping();
     const Evaluation& evaluation = *s.evaluation;
     const ofxManifoldRenderer* renderer = s.renderer;
@@ -369,6 +398,7 @@ void drawMap(const Scene& s, const GridLook& look, const MapOverlay& o) {
     (void)evaluation; (void)renderer; (void)cw; (void)lh; (void)text;
 
     drawGrid(s, look);
+    drawOtherLevels(s);
     renderer->draw(evaluation.inside ? evaluation.regionID : InvalidRegion);
 
     // Halos first, so they sit behind the nodes.

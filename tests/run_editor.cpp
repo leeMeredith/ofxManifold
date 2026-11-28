@@ -737,6 +737,34 @@ int main(int argc, char** argv) {
                 why << "WEIGH after step " << step << ":\n      want "
                     << want << "\n      got  " << got;
             }
+            // Round 3B-5e. What the views are given must say the same: the
+            // slice's floor evaluation, shared out by height, is weigh();
+            // and the level's own plan has every node where it is here.
+            {
+                const Evaluation3D viaFloor = md.map3d().levels().evaluate(
+                    md.floorAt(glm::vec3(x, y, z)), z);
+                std::map<std::pair<NodeID, LevelID>, float> a, b;
+                for (const auto& w : e.weights) a[{w.node, w.level}] += w.weight;
+                for (const auto& w : viaFloor.weights) b[{w.node, w.level}] += w.weight;
+                bool same = viaFloor.inside == e.inside;
+                for (const auto& kv : a) same = same && std::fabs(kv.second - b[kv.first]) < 1e-4f;
+                for (const auto& kv : b) same = same && std::fabs(kv.second - a[kv.first]) < 1e-4f;
+                if (ok && !same) {
+                    ok = false;
+                    why << "WEIGH after step " << step
+                        << ": the slice's floor evaluation, shared by height, is not weigh()";
+                }
+                const Manifold2D plan = md.levelPlan();
+                for (NodeID n = 0; ok && n < plan.nodeCount(); ++n) {
+                    const glm::vec2 at = plan.node(n).position, want2 = md.placeOf(n);
+                    if (std::fabs(at.x - want2.x) > 1e-6f || std::fabs(at.y - want2.y) > 1e-6f) {
+                        ok = false;
+                        why << "WEIGH after step " << step << ": the level's plan has "
+                            << plan.node(n).name << " at (" << at.x << ", " << at.y
+                            << "), not where it is on this level";
+                    }
+                }
+            }
 
         } else if (kind == "PLACES" || kind == "OWN" || kind == "LABELS") {
             // Round 3B-2b: each output's place (the shape message), and each

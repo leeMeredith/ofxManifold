@@ -3501,6 +3501,34 @@ yet (3B-5e) -- the map still shows every node on its column.
   same wrapper around match, flatten, remove level, join by cell and layout
   has no vector that makes it refuse.
 
+### 3B-5e: the editor's views of a shaped map
+
+Built 2026-11-28.
+
+- **The map shows the current level's own plan**: every node where it is
+  on that level, its regions, halos, links, labels and offsets with it.
+  `Model::levelPlan()` is that plan; the app keeps it (`shown`), draws it,
+  and picks and drags from it, so a click lands on a node where it is
+  drawn. `Scene::plan` hands it to the views; null, the floor plan.
+- **The other levels faint** under it, each region's outline where that
+  level has its nodes -- levels above a shade lighter than levels below --
+  and only on a map with a node off its column.
+- **The 3D view** has every node at its place on its level: a stadium
+  looks like one.
+- **Listening**: on the current level, the point is weighed on that
+  level's plan; gliding between levels, on the slice at its height
+  (`Model::floorAt`), so the halos and the faders follow the shape.
+- *From the plan*: "the panel's line" is the `t` key's own text, "this
+  level only on / off", from 3B-5d; nothing more was added.
+- **Checked**: the recorded drawing of the scripted session is unchanged,
+  call for call, up to the first frame where a level is shaped (120 896
+  calls compared; the first difference is in the 3B-5d frames, where `6`
+  now moves what is drawn). Three new frames. In the editor scripts, every
+  WEIGH also checks that the slice's floor evaluation shared out by height
+  is `weigh()`, and that the level's plan has each node where it is. 2
+  gates: 643. The drawing itself is checked by the recording, not by a
+  vector.
+
 ## Answered
 
 All as recommended (2026-11-03): the rig is copied into each map; a ring is
@@ -3553,6 +3581,7 @@ the slice that builds the feature, before any file of the new kind exists.
 | **3B-5b** | Sound slices: `unsound`, `attempt`, `setOffsets` -- flattened, turned over, crossing, folded refused, nothing changed | reference by fitted area and Jacobian, 28 vectors, 9 gates |
 | **3B-5c** | A shaped map in the map file (version 5, `places`), unsound files refused; Map3D's sound doors, `moveColumns`, `nodePlace` | reference-written fixtures, 23 vectors, 14 gates |
 | **3B-5d** | The editor's model: `t` this level only, `5 6` in and out, `x` back over the columns; moves by column or by level; heights, levels and joins held sound | two editor scripts, key and panel checks, 20 gates |
+| **3B-5e** | The editor's views: the map as the current level's own plan, other levels faint, the 3D view, picking and dragging, listening through the slice | the drawing recorded and compared, 2 gates |
 
 A slice that adds a `.cpp` file says so, and a Project Generator Update comes
 before the build.
