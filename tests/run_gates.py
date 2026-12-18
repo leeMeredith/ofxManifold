@@ -120,8 +120,16 @@ def run_gate(g):
             return False, "the suites stayed green:\n" + p.stdout[-1500:]
         return True, ""
     finally:
+        # Restoring the bytes keeps the mutant's mtime, which can be older
+        # than the binary built from the mutant. make would then see nothing
+        # newer and run the MUTATED program. Stamp the file with the NEXT
+        # whole second: GNU Make 3.81 (macOS) compares whole seconds, so a
+        # plain "now" can share a second with the mutant's binary and still
+        # look up to date. At most one second in the future; harmless.
         with open(path, "wb") as f:
             f.write(original)
+        stamp = int(time.time()) + 1
+        os.utime(path, (stamp, stamp))
 
 
 def main():

@@ -3820,3 +3820,11 @@ floor plan (`Manifold2D::overlappingPairs`) and on each level
 (`Levels::overlappingPairs(plan, k)`, from the level's own positions). Nothing
 calls them yet; overlap stays legal. Checked against a sampling oracle
 (tests/ref/overlap_oracle.py). Now 1470 vectors (+48), 672 mutation gates (+5).
+
+## 3B-6c-2a done (2026-12-18)
+
+`tests/run_gates.py` now stamps each restored file with the next whole second
+(`os.utime`), so `make` rebuilds what depends on it and no later `make test`
+runs the mutant's binary. The next whole second, not "now": macOS GNU Make 3.81
+compares whole seconds, and a plain "now" can share a second with the mutant's
+binary (seen: the first attempt left `make test` RED). No behaviour change.
