@@ -556,6 +556,39 @@ STRY try_height_refused_first CROSS sheared OP RAISE 0 5 1,2 EXPECT REFUSED -
 #--------------------------------------------------------------------
 NEWNODE newnode_bases ANALYTIC bent NODE 4 HEIGHTS 0,0.5,1
 REMAP3 remap_follows_bend ANALYTIC bent TABLE 0 -1 1 2 L0 0,0,0 L1 0.5,0.8,0.5 L2 1,1,1
+#--------------------------------------------------------------------
+# WHICH REGIONS SHARE AREA ON A LEVEL (3B-6c-1). Each level on its
+# own: a pair can be apart on one level and overlapping on the
+# next, and the reverse. Touching is not sharing.
+#--------------------------------------------------------------------
+NODES ovl_apart_then_over 0:0.1,0.1 1:0.4,0.1 2:0.4,0.4 3:0.1,0.4 4:0.6,0.1 5:0.9,0.1 6:0.9,0.4 7:0.6,0.4
+TRIS ovl_apart_then_over 0,1,2,3 4,5,6,7
+# apart on level 0, overlapping on level 1, touching on level 2
+STACK ovb_ovl_apart_then_over NODES ovl_apart_then_over OPS COPY 0 1 =1 ; COPY 1 2 =2
+HEIGHTS heights_ovb_ovl_apart_then_over ANALYTIC ovb_ovl_apart_then_over L0 0,0,0,0,0,0,0,0 L1 1,1,1,1,1,1,1,1 L2 2,2,2,2,2,2,2,2
+SHAPED ovl_apart_then_over_shaped FROM ovb_ovl_apart_then_over OFFS 1:4=-0.4,0 1:5=-0.4,0 1:6=-0.4,0 1:7=-0.4,0 2:4=-0.2,0 2:5=-0.2,0 2:6=-0.2,0 2:7=-0.2,0
+OVERLAPS ov_ovl_apart_then_over_L0 CROSS ovl_apart_then_over_shaped 0 EXPECT NONE
+OVERLAPS ov_ovl_apart_then_over_L1 CROSS ovl_apart_then_over_shaped 1 EXPECT 0-1
+OVERLAPS ov_ovl_apart_then_over_L2 CROSS ovl_apart_then_over_shaped 2 EXPECT NONE
+NODES ovl_over_then_apart 0:0.1,0.1 1:0.4,0.1 2:0.4,0.4 3:0.1,0.4 4:0.2,0.1 5:0.5,0.1 6:0.5,0.4 7:0.2,0.4
+TRIS ovl_over_then_apart 0,1,2,3 4,5,6,7
+# overlapping on level 0, apart on level 1, overlapping again on 2
+STACK ovb_ovl_over_then_apart NODES ovl_over_then_apart OPS COPY 0 1 =1 ; COPY 1 2 =2
+HEIGHTS heights_ovb_ovl_over_then_apart ANALYTIC ovb_ovl_over_then_apart L0 0,0,0,0,0,0,0,0 L1 1,1,1,1,1,1,1,1 L2 2,2,2,2,2,2,2,2
+SHAPED ovl_over_then_apart_shaped FROM ovb_ovl_over_then_apart OFFS 1:4=0.4,0 1:5=0.4,0 1:6=0.4,0 1:7=0.4,0
+OVERLAPS ov_ovl_over_then_apart_L0 CROSS ovl_over_then_apart_shaped 0 EXPECT 0-1
+OVERLAPS ov_ovl_over_then_apart_L1 CROSS ovl_over_then_apart_shaped 1 EXPECT NONE
+OVERLAPS ov_ovl_over_then_apart_L2 CROSS ovl_over_then_apart_shaped 2 EXPECT 0-1
+NODES ovl_three 0:0.05,0.1 1:0.3,0.1 2:0.3,0.4 3:0.05,0.4 4:0.4,0.1 5:0.65,0.1 6:0.65,0.4 7:0.4,0.4 8:0.75,0.1 9:1,0.1 10:1,0.4 11:0.75,0.4
+TRIS ovl_three 0,1,2,3 4,5,6,7 8,9,10,11
+# three in a row: apart; then 0-1 and 1-2 overlap, 0 and 2 touch
+STACK ovb_ovl_three NODES ovl_three OPS COPY 0 1 =1 ; COPY 1 2 =2
+HEIGHTS heights_ovb_ovl_three ANALYTIC ovb_ovl_three L0 0,0,0,0,0,0,0,0,0,0,0,0 L1 1,1,1,1,1,1,1,1,1,1,1,1 L2 2,2,2,2,2,2,2,2,2,2,2,2
+SHAPED ovl_three_shaped FROM ovb_ovl_three OFFS 1:0=0.15,0 1:1=0.15,0 1:2=0.15,0 1:3=0.15,0 1:8=-0.3,0 1:9=-0.3,0 1:10=-0.3,0 1:11=-0.3,0
+OVERLAPS ov_ovl_three_L0 CROSS ovl_three_shaped 0 EXPECT NONE
+OVERLAPS ov_ovl_three_L1 CROSS ovl_three_shaped 1 EXPECT 0-1 1-2
+OVERLAPS ov_ovl_three_L2 CROSS ovl_three_shaped 2 EXPECT NONE
+
 
 #--------------------------------------------------------------------
 # WHAT THE 3D MAP DRIVES (round 3A-4b): bindings and node

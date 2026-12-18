@@ -159,3 +159,306 @@ ROUNDTRIP rt_biased_centroid ANALYTIC 0.4833333333 0.4333333333 0.4833333333 0.4
 ROUNDTRIP rt_biased_interior CROSS 0.45 0.4 0.45 0.4 1
 TOPOLOGY ANALYTIC 0 0 0
 END
+
+# ---- do two regions share area? (3B-6c-1) ----
+# RING name nodes...        a region of any size, by node names
+# OVERLAP name cls a b 0|1  ringsOverlap of two regions, both orders
+# PAIRS name cls a-b ...    the floor plan's overlapping pairs
+#                           (lower id first), or NONE
+# Truth from tests/ref/overlap_oracle.py: a sampled grid, no
+# edge tests. Touching is not overlap.
+
+MANIFOLD ov_apart
+NODE n0 0.1 0.1 1
+NODE n1 0.4 0.1 1
+NODE n2 0.4 0.4 1
+NODE n3 0.1 0.4 1
+NODE n4 0.6 0.1 1
+NODE n5 0.9 0.1 1
+NODE n6 0.9 0.4 1
+NODE n7 0.6 0.4 1
+RING r0 n0 n1 n2 n3
+RING r1 n4 n5 n6 n7
+PAIRS pairs CROSS NONE
+OVERLAP apart CROSS r0 r1 0
+END
+
+MANIFOLD ov_shared_edge
+NODE n0 0.1 0.1 1
+NODE n1 0.4 0.1 1
+NODE n2 0.4 0.4 1
+NODE n3 0.1 0.4 1
+NODE n4 0.7 0.1 1
+NODE n5 0.7 0.4 1
+RING r0 n0 n1 n2 n3
+RING r1 n1 n4 n5 n2
+PAIRS pairs CROSS NONE
+OVERLAP shared_edge CROSS r0 r1 0
+END
+
+MANIFOLD ov_shared_corner
+NODE n0 0.1 0.1 1
+NODE n1 0.4 0.1 1
+NODE n2 0.4 0.4 1
+NODE n3 0.1 0.4 1
+NODE n4 0.7 0.4 1
+NODE n5 0.7 0.7 1
+NODE n6 0.4 0.7 1
+RING r0 n0 n1 n2 n3
+RING r1 n2 n4 n5 n6
+PAIRS pairs CROSS NONE
+OVERLAP shared_corner CROSS r0 r1 0
+END
+
+MANIFOLD ov_edges_along
+NODE n0 0.1 0.1 1
+NODE n1 0.5 0.1 1
+NODE n2 0.5 0.5 1
+NODE n3 0.1 0.5 1
+NODE n4 0.5 0.3 1
+NODE n5 0.9 0.3 1
+NODE n6 0.9 0.7 1
+NODE n7 0.5 0.7 1
+RING r0 n0 n1 n2 n3
+RING r1 n4 n5 n6 n7
+PAIRS pairs CROSS NONE
+OVERLAP edges_along CROSS r0 r1 0
+END
+
+MANIFOLD ov_node_on_edge
+NODE n0 0.1 0.1 1
+NODE n1 0.5 0.1 1
+NODE n2 0.5 0.5 1
+NODE n3 0.1 0.5 1
+NODE n4 0.5 0.3 1
+NODE n5 0.8 0.2 1
+NODE n6 0.8 0.4 1
+RING r0 n0 n1 n2 n3
+RING r1 n4 n5 n6
+PAIRS pairs CROSS NONE
+OVERLAP node_on_edge CROSS r0 r1 0
+END
+
+MANIFOLD ov_small_inside_big
+NODE n0 0.1 0.1 1
+NODE n1 0.9 0.1 1
+NODE n2 0.9 0.9 1
+NODE n3 0.1 0.9 1
+NODE n4 0.4 0.4 1
+NODE n5 0.6 0.4 1
+NODE n6 0.6 0.6 1
+NODE n7 0.4 0.6 1
+RING r0 n0 n1 n2 n3
+RING r1 n4 n5 n6 n7
+PAIRS pairs CROSS r0-r1
+OVERLAP small_inside_big CROSS r0 r1 1
+END
+
+MANIFOLD ov_triangle_on_edges
+NODE n0 0.2 0.2 1
+NODE n1 0.8 0.2 1
+NODE n2 0.8 0.8 1
+NODE n3 0.2 0.8 1
+NODE n4 0.5 0.2 1
+NODE n5 0.8 0.5 1
+NODE n6 0.2 0.6 1
+RING r0 n0 n1 n2 n3
+RING r1 n4 n5 n6
+PAIRS pairs CROSS r0-r1
+OVERLAP triangle_on_edges CROSS r0 r1 1
+END
+
+MANIFOLD ov_identical
+NODE n0 0.2 0.2 1
+NODE n1 0.8 0.2 1
+NODE n2 0.8 0.8 1
+NODE n3 0.2 0.8 1
+RING r0 n0 n1 n2 n3
+RING r1 n0 n1 n2 n3
+PAIRS pairs CROSS r0-r1
+OVERLAP identical CROSS r0 r1 1
+END
+
+MANIFOLD ov_squares_crossing
+NODE n0 0.1 0.1 1
+NODE n1 0.5 0.1 1
+NODE n2 0.5 0.5 1
+NODE n3 0.1 0.5 1
+NODE n4 0.3 0.3 1
+NODE n5 0.7 0.3 1
+NODE n6 0.7 0.7 1
+NODE n7 0.3 0.7 1
+RING r0 n0 n1 n2 n3
+RING r1 n4 n5 n6 n7
+PAIRS pairs CROSS r0-r1
+OVERLAP squares_crossing CROSS r0 r1 1
+END
+
+MANIFOLD ov_plus
+NODE n0 0.1 0.4 1
+NODE n1 0.9 0.4 1
+NODE n2 0.9 0.6 1
+NODE n3 0.1 0.6 1
+NODE n4 0.4 0.1 1
+NODE n5 0.6 0.1 1
+NODE n6 0.6 0.9 1
+NODE n7 0.4 0.9 1
+RING r0 n0 n1 n2 n3
+RING r1 n4 n5 n6 n7
+PAIRS pairs CROSS r0-r1
+OVERLAP plus CROSS r0 r1 1
+END
+
+MANIFOLD ov_long_cross
+NODE n0 0 0.2 1
+NODE n1 0.8 0.2 1
+NODE n2 0.8 0.4 1
+NODE n3 0 0.4 1
+NODE n4 0.5 0 1
+NODE n5 0.7 0 1
+NODE n6 0.7 0.8 1
+NODE n7 0.5 0.8 1
+RING r0 n0 n1 n2 n3
+RING r1 n4 n5 n6 n7
+PAIRS pairs CROSS r0-r1
+OVERLAP long_cross CROSS r0 r1 1
+END
+
+MANIFOLD ov_surrounding
+NODE n0 0.05 0.05 1
+NODE n1 0.95 0.05 1
+NODE n2 0.5 0.95 1
+NODE n3 0.5 0.3 1
+NODE n4 0.65 0.45 1
+NODE n5 0.5 0.6 1
+NODE n6 0.35 0.45 1
+RING r0 n0 n1 n2
+RING r1 n3 n4 n5 n6
+PAIRS pairs CROSS r0-r1
+OVERLAP surrounding CROSS r0 r1 1
+END
+
+MANIFOLD ov_clockwise
+NODE n0 0.1 0.5 1
+NODE n1 0.5 0.5 1
+NODE n2 0.5 0.1 1
+NODE n3 0.1 0.1 1
+NODE n4 0.3 0.3 1
+NODE n5 0.7 0.3 1
+NODE n6 0.7 0.7 1
+NODE n7 0.3 0.7 1
+RING r0 n0 n1 n2 n3
+RING r1 n4 n5 n6 n7
+PAIRS pairs CROSS r0-r1
+OVERLAP clockwise CROSS r0 r1 1
+END
+
+MANIFOLD ov_sliver
+NODE n0 0.1 0.1 1
+NODE n1 0.5 0.1 1
+NODE n2 0.5 0.5 1
+NODE n3 0.1 0.5 1
+NODE n4 0.49 0.2 1
+NODE n5 0.9 0.2 1
+NODE n6 0.9 0.4 1
+NODE n7 0.49 0.4 1
+RING r0 n0 n1 n2 n3
+RING r1 n4 n5 n6 n7
+PAIRS pairs CROSS r0-r1
+OVERLAP sliver CROSS r0 r1 1
+END
+
+MANIFOLD ov_L_square_touching
+NODE n0 0.1 0.1 1
+NODE n1 0.9 0.1 1
+NODE n2 0.9 0.4 1
+NODE n3 0.4 0.4 1
+NODE n4 0.4 0.9 1
+NODE n5 0.1 0.9 1
+NODE n6 0.8 0.4 1
+NODE n7 0.8 0.8 1
+NODE n8 0.4 0.8 1
+RING r0 n0 n1 n2 n3 n4 n5
+RING r1 n3 n6 n7 n8
+PAIRS pairs CROSS NONE
+OVERLAP L_square_touching CROSS r0 r1 0
+END
+
+MANIFOLD ov_L_square_overlapping
+NODE n0 0.1 0.1 1
+NODE n1 0.9 0.1 1
+NODE n2 0.9 0.4 1
+NODE n3 0.4 0.4 1
+NODE n4 0.4 0.9 1
+NODE n5 0.1 0.9 1
+NODE n6 0.3 0.3 1
+NODE n7 0.7 0.3 1
+NODE n8 0.7 0.7 1
+NODE n9 0.3 0.7 1
+RING r0 n0 n1 n2 n3 n4 n5
+RING r1 n6 n7 n8 n9
+PAIRS pairs CROSS r0-r1
+OVERLAP L_square_overlapping CROSS r0 r1 1
+END
+
+MANIFOLD ov_L_square_in_notch
+NODE n0 0.1 0.1 1
+NODE n1 0.9 0.1 1
+NODE n2 0.9 0.4 1
+NODE n3 0.4 0.4 1
+NODE n4 0.4 0.9 1
+NODE n5 0.1 0.9 1
+NODE n6 0.5 0.5 1
+NODE n7 0.8 0.5 1
+NODE n8 0.8 0.8 1
+NODE n9 0.5 0.8 1
+RING r0 n0 n1 n2 n3 n4 n5
+RING r1 n6 n7 n8 n9
+PAIRS pairs CROSS NONE
+OVERLAP L_square_in_notch CROSS r0 r1 0
+END
+
+# six regions: a chain, a surrounding one, and a triangle overlapping the chain's middle and right
+MANIFOLD ov_mix
+NODE n0 0.05 0.05 1
+NODE n1 0.35 0.05 1
+NODE n2 0.35 0.35 1
+NODE n3 0.05 0.35 1
+NODE n4 0.3 0.05 1
+NODE n5 0.6 0.05 1
+NODE n6 0.6 0.35 1
+NODE n7 0.3 0.35 1
+NODE n8 0.9 0.05 1
+NODE n9 0.9 0.35 1
+NODE n10 0.05 0.5 1
+NODE n11 0.9 0.5 1
+NODE n12 0.9 0.9 1
+NODE n13 0.05 0.9 1
+NODE n14 0.4 0.6 1
+NODE n15 0.5 0.6 1
+NODE n16 0.5 0.8 1
+NODE n17 0.4 0.8 1
+NODE n18 0.55 0.2 1
+NODE n19 0.7 0.45 1
+NODE n20 0.45 0.45 1
+RING r0 n0 n1 n2 n3
+RING r1 n4 n5 n6 n7
+RING r2 n5 n8 n9 n6
+RING r3 n10 n11 n12 n13
+RING r4 n14 n15 n16 n17
+RING r5 n18 n19 n20
+PAIRS pairs CROSS r0-r1 r1-r5 r2-r5 r3-r4
+END
+
+# touching only: no pairs
+MANIFOLD ov_none
+NODE n0 0.1 0.1 1
+NODE n1 0.3 0.1 1
+NODE n2 0.3 0.3 1
+NODE n3 0.1 0.3 1
+NODE n4 0.5 0.1 1
+NODE n5 0.5 0.3 1
+RING r0 n0 n1 n2 n3
+RING r1 n1 n4 n5 n2
+PAIRS pairs CROSS NONE
+END

@@ -3556,3 +3556,30 @@ file: ofxManifoldEditor/src/ofxManifoldEditorSelection.cpp
 find:     else nodes_.push_back(id);\n    if (nodes_.empty()) ordered_ = true;
 replace:     else nodes_.push_back(id);
 nl: yes
+
+# ---- 3B-6c-1: do two regions share area? ----
+
+gate: 3B-6c-1: overlap ignores edges that cross (step 1 skipped)
+file: src/core/ofxManifoldRegion.h
+find: if (anyEdgeCrosses(a, b)) return true;
+replace: if (false) return true;
+
+gate: 3B-6c-1: touching counts as overlap
+file: src/core/ofxManifoldRegion.h
+find: if (dx * dx + dy * dy <= eps * eps) return false;
+replace: if (false) return false;
+
+gate: 3B-6c-1: overlap ignores edge midpoints inside the other ring (step 3 skipped)
+file: src/core/ofxManifoldRegion.h
+find: if (anyEdgeMidpointInside(a, b) || anyEdgeMidpointInside(b, a)) return true;
+replace: if (false) return true;
+
+gate: 3B-6c-1: overlap ignores interior points (step 4 skipped)
+file: src/core/ofxManifoldRegion.h
+find: if (ia && ib && pointStrictlyInside(b, *ia) && pointStrictlyInside(a, *ib)) {
+replace: if (false) {
+
+gate: 3B-6c-1: a level's overlapping pairs use the floor plan, not the level's own positions
+file: src/core/ofxManifoldLevels.h
+find: for (NodeID id : plan.region(r).ids()) ring.push_back(place(plan, k, id));
+replace: for (NodeID id : plan.region(r).ids()) ring.push_back(plan.node(id).position);

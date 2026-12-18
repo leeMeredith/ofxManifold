@@ -44,6 +44,8 @@
 #include <cmath>
 #include <string>
 #include <cstddef>
+#include <optional>
+#include <utility>
 #include <vector>
 
 namespace ofxManifold {
@@ -244,6 +246,123 @@ inline bool ringContains(const std::vector<glm::vec2>& p, const glm::vec2& v,
         }
     }
     return c;
+}
+
+// ---- do two rings share area? --------------------------------------------
+
+// Strictly inside: inside by ringContains AND farther than eps from every edge.
+// ringContains counts the boundary as inside, which is right for "where is
+// this point" and wrong for "do these share area".
+inline bool pointStrictlyInside(const std::vector<glm::vec2>& p,
+                                const glm::vec2& v,
+                                float eps = kEdgeEpsilon) {
+    if (!ringContains(p, v, eps)) return false;
+    const std::size_t n = p.size();
+    for (std::size_t i = 0; i < n; ++i) {
+        const glm::vec2& a = p[i];
+        const glm::vec2& b = p[(i + 1) % n];
+        const glm::vec2 ab = b - a;
+        const float len2 = ab.x * ab.x + ab.y * ab.y;
+        float t = (len2 > 0.0f)
+                ? ((v.x - a.x) * ab.x + (v.y - a.y) * ab.y) / len2 : 0.0f;
+        t = std::max(0.0f, std::min(1.0f, t));
+        const glm::vec2 q = a + ab * t;
+        const float dx = v.x - q.x, dy = v.y - q.y;
+        if (dx * dx + dy * dy <= eps * eps) return false;
+    }
+    return true;
+}
+
+// A point inside the ring, away from its boundary: the centroid of an ear --
+// three consecutive vertices whose corner turns the ring's way and whose
+// triangle holds no other vertex. For a convex ring the first corner is one.
+// Empty when the ring has no ear (a degenerate ring; a simple one always does).
+inline std::optional<glm::vec2> ringInteriorPoint(
+        const std::vector<glm::vec2>& p) {
+    const std::size_t n = p.size();
+    if (n < 3) return std::nullopt;
+    const float way = ringArea2(p) > 0.0f ? 1.0f : -1.0f;
+    for (std::size_t i = 0; i < n; ++i) {
+        const glm::vec2& a = p[(i + n - 1) % n];
+        const glm::vec2& b = p[i];
+        const glm::vec2& c = p[(i + 1) % n];
+        const float z = (b.x - a.x) * (c.y - b.y) - (c.x - b.x) * (b.y - a.y);
+        if (z * way <= kRingEpsilon) continue;
+        const std::vector<glm::vec2> tri = {a, b, c};
+        bool empty = true;
+        for (std::size_t j = 0; j < n && empty; ++j) {
+            if (j == i || j == (i + n - 1) % n || j == (i + 1) % n) continue;
+            if (ringContains(tri, p[j])) empty = false;
+        }
+        if (!empty) continue;
+        return (a + b + c) / 3.0f;
+    }
+    return std::nullopt;
+}
+
+inline bool anyEdgeCrosses(const std::vector<glm::vec2>& a,
+                           const std::vector<glm::vec2>& b) {
+    for (std::size_t i = 0; i < a.size(); ++i) {
+        for (std::size_t j = 0; j < b.size(); ++j) {
+            if (segmentsCross(a[i], a[(i + 1) % a.size()],
+                              b[j], b[(j + 1) % b.size()])) return true;
+        }
+    }
+    return false;
+}
+
+inline bool anyVertexInside(const std::vector<glm::vec2>& of,
+                            const std::vector<glm::vec2>& in) {
+    for (const glm::vec2& v : of) {
+        if (pointStrictlyInside(in, v)) return true;
+    }
+    return false;
+}
+
+inline bool anyEdgeMidpointInside(const std::vector<glm::vec2>& of,
+                                  const std::vector<glm::vec2>& in) {
+    for (std::size_t i = 0; i < of.size(); ++i) {
+        if (pointStrictlyInside(in, (of[i] + of[(i + 1) % of.size()]) * 0.5f)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Do two rings overlap: do their interiors share area? Touching is NOT
+// overlap -- a shared corner, a shared edge, a node on the other's edge, edges
+// lying along each other with the interiors on opposite sides.
+//
+// In this order, true at the first hit:
+//   1. an edge of a properly crosses an edge of b;
+//   2. a vertex of a is strictly inside b, or of b in a;
+//   3. the midpoint of an edge of a is strictly inside b, or of b in a;
+//   4. one interior point of each ring is strictly inside the other.
+// Otherwise false. Step 4 is what finds identical rings, which share every
+// vertex and edge and so offer steps 1 to 3 nothing strictly inside.
+inline bool ringsOverlap(const std::vector<glm::vec2>& a,
+                         const std::vector<glm::vec2>& b) {
+    if (anyEdgeCrosses(a, b)) return true;
+    if (anyVertexInside(a, b) || anyVertexInside(b, a)) return true;
+    if (anyEdgeMidpointInside(a, b) || anyEdgeMidpointInside(b, a)) return true;
+    const std::optional<glm::vec2> ia = ringInteriorPoint(a);
+    const std::optional<glm::vec2> ib = ringInteriorPoint(b);
+    if (ia && ib && pointStrictlyInside(b, *ia) && pointStrictlyInside(a, *ib)) {
+        return true;
+    }
+    return false;
+}
+
+// Every pair of rings that overlap, each once, lower index first.
+inline std::vector<std::pair<std::size_t, std::size_t>> overlappingRingPairs(
+        const std::vector<std::vector<glm::vec2>>& rings) {
+    std::vector<std::pair<std::size_t, std::size_t>> out;
+    for (std::size_t i = 0; i < rings.size(); ++i) {
+        for (std::size_t j = i + 1; j < rings.size(); ++j) {
+            if (ringsOverlap(rings[i], rings[j])) out.emplace_back(i, j);
+        }
+    }
+    return out;
 }
 
 // ---- the region value type ------------------------------------------------

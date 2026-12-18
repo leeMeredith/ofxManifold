@@ -50,6 +50,7 @@ import sys
 
 sys.path.insert(0, "tests/ref")
 from reference_manifold import barycentric, fmt  # noqa: E402
+import overlap_oracle  # noqa: E402
 
 OUT = "tests/vectors/levels.vec"
 
@@ -569,6 +570,72 @@ def w3_s(w):
 def heights_s(st):
     return " ".join(f"L{k} " + ",".join(fmt(h) for h in row)
                     for k, row in enumerate(st.H))
+
+
+def emit_level_overlaps(out, stack_rec):
+    """3B-6c-1: which regions share area on each level, from each region's
+    nodes at THAT level (plan position + offset), never between levels.
+    OVERLAPS name cls stack k EXPECT a-b ... | NONE. Truth is the sampling
+    oracle."""
+    overlap_oracle.verify()
+    out.append("#" + "-" * 68)
+    out.append("# WHICH REGIONS SHARE AREA ON A LEVEL (3B-6c-1). Each level on its")
+    out.append("# own: a pair can be apart on one level and overlapping on the")
+    out.append("# next, and the reverse. Touching is not sharing.")
+    out.append("#" + "-" * 68)
+    sqr = overlap_oracle.rect
+
+    def plan(name, squares):
+        pos, regions = [], []
+        for r in squares:
+            regions.append(tuple(range(len(pos), len(pos) + len(r))))
+            pos.extend(r)
+        out.append(f"NODES {name} " + " ".join(
+            f"{i}:{fmt(x)},{fmt(y)}" for i, (x, y) in enumerate(pos)))
+        out.append(f"TRIS {name} " + " ".join(
+            ",".join(map(str, ids)) for ids in regions))
+        return pos, regions
+
+    def levels(name, squares, shifts, note):
+        # shifts: {level: {region: (dx, dy)}}, the whole region moved
+        pos, regions = plan(name, squares)
+        out.append("# " + note)
+        base = "ovb_" + name
+        stack_rec(base, [("COPY", 0, 1.0), ("COPY", 1, 2.0)],
+                  plan=name, nodes=len(pos))
+        offs = {}
+        for k, moved in shifts.items():
+            for r, d in moved.items():
+                for i in regions[r]:
+                    offs[(k, i)] = d
+        out.append(f"SHAPED {name}_shaped FROM {base} OFFS " + " ".join(
+            f"{k}:{i}={fmt(d[0])},{fmt(d[1])}"
+            for (k, i), d in sorted(offs.items())))
+        for k in range(3):
+            rings = []
+            for ids in regions:
+                rings.append([(pos[i][0] + offs.get((k, i), (0, 0))[0],
+                               pos[i][1] + offs.get((k, i), (0, 0))[1])
+                              for i in ids])
+            pairs = [(i, j) for i in range(len(rings))
+                     for j in range(i + 1, len(rings))
+                     if overlap_oracle.overlap(rings[i], rings[j])]
+            out.append(f"OVERLAPS ov_{name}_L{k} CROSS {name}_shaped {k} EXPECT "
+                       + (" ".join(f"{i}-{j}" for i, j in pairs) or "NONE"))
+
+    A, B = sqr(0.1, 0.1, 0.4, 0.4), sqr(0.6, 0.1, 0.9, 0.4)
+    levels("ovl_apart_then_over", [A, B],
+           {1: {1: (-0.4, 0.0)}, 2: {1: (-0.2, 0.0)}},
+           "apart on level 0, overlapping on level 1, touching on level 2")
+    B2 = sqr(0.2, 0.1, 0.5, 0.4)
+    levels("ovl_over_then_apart", [A, B2],
+           {1: {1: (0.4, 0.0)}},
+           "overlapping on level 0, apart on level 1, overlapping again on 2")
+    levels("ovl_three", [sqr(0.05, 0.1, 0.3, 0.4), sqr(0.4, 0.1, 0.65, 0.4),
+                         sqr(0.75, 0.1, 1.0, 0.4)],
+           {1: {0: (0.15, 0.0), 2: (-0.3, 0.0)}},
+           "three in a row: apart; then 0-1 and 1-2 overlap, 0 and 2 touch")
+    out.append("")
 
 
 def build():
@@ -1467,6 +1534,7 @@ def build():
     st2.remap(table)
     out.append(f"REMAP3 remap_follows_bend ANALYTIC bent TABLE "
                + " ".join(map(str, table)) + f" {heights_s(st2)}")
+    emit_level_overlaps(out, stack_rec)
     maps = build_map3d(out, sq, tris)
     build_files3(out, sq, tris, maps)
     return out
@@ -2386,7 +2454,7 @@ def main():
                                             "REFUSE2D", "UPOS", "ZPOS",
                                             "EVALSU", "UPOSS", "ZPOSS",
                                             "SCOPY", "SREMAP",
-                                            "SOUND", "STRY",
+                                            "SOUND", "STRY", "OVERLAPS",
                                             "PLACES3", "COLUMN3",
                                             "EVALU", "REFUSEOLD"):
             counts[parts[2]] = counts.get(parts[2], 0) + 1

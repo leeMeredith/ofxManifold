@@ -866,6 +866,24 @@ int main(int argc, char** argv) {
                        << ", expected " << want;
             record(cls, name, ok, d.str());
 
+        } else if (kind == "OVERLAPS") {
+            // OVERLAPS name cls stack k EXPECT a-b ... | NONE (3B-6c-1)
+            std::string sn; LevelID k;
+            in >> sn >> k;
+            expectKeyword(in, "EXPECT");
+            std::string want, w;
+            while (in >> w) {
+                if (w != "NONE") want += (want.empty() ? "" : " ") + w;
+            }
+            const Stack& st = stacks[sn];
+            std::string got;
+            for (const auto& p : st.levels.overlappingPairs(floors[st.plan], k)) {
+                got += (got.empty() ? "" : " ") + std::to_string(p.first) + "-"
+                     + std::to_string(p.second);
+            }
+            const bool ok = got == want;
+            if (!ok) d << "got [" << got << "], expected [" << want << "]";
+            record(cls, name, ok, d.str());
         } else if (kind == "SOUND" || kind == "STRY") {
             // Sound slices (3B-5b): a stack's first fault; or a change tried
             // through the checked doors, which refused must change nothing.

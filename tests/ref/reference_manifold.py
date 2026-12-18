@@ -23,6 +23,9 @@ Vector classes, as in triangle.vec:
 
 import sys
 
+sys.path.insert(0, "tests/ref")
+import overlap_oracle  # noqa: E402
+
 TOL = 1e-6
 EDGE_EPS = 1e-6          # matches kEdgeEpsilon
 COLLINEAR_EPS = 1e-5     # matches kCollinearEpsilon
@@ -357,6 +360,63 @@ def emit_manifold(out, name, m, queries, topo_class="ANALYTIC", note="",
     out.append("END")
 
 
+def emit_ring_fixture(out: list, name: str, rings: list, note: str = "") -> list:
+    """A MANIFOLD of whole rings (RING r0 n0 n1 ...), nodes shared where the
+    rings share a coordinate. Returns the pairs the oracle says overlap."""
+    nodes: dict = {}
+    names_of = []
+    for ring in rings:
+        ids = []
+        for p in ring:
+            nodes.setdefault(p, f"n{len(nodes)}")
+            ids.append(nodes[p])
+        names_of.append(ids)
+    out.append("")
+    if note:
+        out.append(f"# {note}")
+    out.append(f"MANIFOLD {name}")
+    for p, nm in nodes.items():
+        out.append(f"NODE {nm} {fmt(p[0])} {fmt(p[1])} 1")
+    for i, ids in enumerate(names_of):
+        out.append(f"RING r{i} " + " ".join(ids))
+    pairs = [(i, j) for i in range(len(rings)) for j in range(i + 1, len(rings))
+             if overlap_oracle.overlap(rings[i], rings[j])]
+    out.append("PAIRS pairs CROSS " + (" ".join(f"r{i}-r{j}" for i, j in pairs)
+                                       or "NONE"))
+    return pairs
+
+
+def emit_overlaps(out: list) -> None:
+    """3B-6c-1: do two regions share area? Ground truth is the sampling
+    oracle, which agrees with every hand answer (verify)."""
+    overlap_oracle.verify()
+    out.append("")
+    out.append("# ---- do two regions share area? (3B-6c-1) ----")
+    out.append("# RING name nodes...        a region of any size, by node names")
+    out.append("# OVERLAP name cls a b 0|1  ringsOverlap of two regions, both orders")
+    out.append("# PAIRS name cls a-b ...    the floor plan's overlapping pairs")
+    out.append("#                           (lower id first), or NONE")
+    out.append("# Truth from tests/ref/overlap_oracle.py: a sampled grid, no")
+    out.append("# edge tests. Touching is not overlap.")
+    for c in overlap_oracle.CASES:
+        pairs = emit_ring_fixture(out, "ov_" + c.name, [c.a, c.b])
+        out.append(f"OVERLAP {c.name} CROSS r0 r1 {int(c.overlaps)}")
+        assert bool(pairs) == c.overlaps
+        out.append("END")
+    sq = overlap_oracle.rect
+    mix = [sq(0.05, 0.05, 0.35, 0.35), sq(0.3, 0.05, 0.6, 0.35),
+           sq(0.6, 0.05, 0.9, 0.35), sq(0.05, 0.5, 0.9, 0.9),
+           sq(0.4, 0.6, 0.5, 0.8), [(0.55, 0.2), (0.7, 0.45), (0.45, 0.45)]]
+    emit_ring_fixture(out, "ov_mix", mix,
+                      "six regions: a chain, a surrounding one, and a triangle "
+                      "overlapping the chain's middle and right")
+    out.append("END")
+    emit_ring_fixture(out, "ov_none", [sq(0.1, 0.1, 0.3, 0.3),
+                                       sq(0.3, 0.1, 0.5, 0.3)],
+                      "touching only: no pairs")
+    out.append("END")
+
+
 def build():
     out = []
     out.append("# ofxManifold Manifold2D conformance vectors")
@@ -571,6 +631,7 @@ def build():
         ("rt_biased_interior", "CROSS", (0.45, 0.40), ""),
        ])
 
+    emit_overlaps(out)
     return out
 
 
@@ -585,7 +646,8 @@ def main():
         parts = line.split()
         if not parts:
             continue
-        if parts[0] in ("QUERY", "ROUNDTRIP", "INVERSE", "MOVE", "TRACK"):
+        if parts[0] in ("QUERY", "ROUNDTRIP", "INVERSE", "MOVE", "TRACK",
+                        "OVERLAP", "PAIRS"):
             cls = parts[2]
         elif parts[0] == "TOPOLOGY":
             cls = parts[1]

@@ -456,6 +456,24 @@ public:
         return true;
     }
 
+    // Every pair of regions that share area, each once, lower id first.
+    // Touching -- a shared corner or edge -- is not sharing area. Overlap is
+    // legal here (see evaluate); this only reports it.
+    std::vector<std::pair<RegionID, RegionID>> overlappingPairs() const {
+        std::vector<std::vector<glm::vec2>> rings;
+        for (const Region& r : regions_) {
+            std::vector<glm::vec2> ring;
+            for (NodeID id : r.ids()) ring.push_back(nodes_[id].position);
+            rings.push_back(std::move(ring));
+        }
+        std::vector<std::pair<RegionID, RegionID>> out;
+        for (const auto& pr : overlappingRingPairs(rings)) {
+            out.emplace_back(static_cast<RegionID>(pr.first),
+                             static_cast<RegionID>(pr.second));
+        }
+        return out;
+    }
+
     const std::vector<RegionID>& regionsAt(NodeID id) const {
         return nodeRegions_[id];
     }

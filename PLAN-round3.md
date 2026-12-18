@@ -3812,3 +3812,11 @@ Recon: docs/briefs/2026-12-17-3B-6c-recon-report.md.
   refuses through one wrapper (save, change, check every level, restore);
   F, l, L and the loaders no longer drop a failed join silently; opening a
   map that overlaps shows a red note naming the pairs.
+
+## 3B-6c-1 done (2026-12-18)
+
+Geometry only: `ringsOverlap` (Region.h) and the overlapping pairs on the
+floor plan (`Manifold2D::overlappingPairs`) and on each level
+(`Levels::overlappingPairs(plan, k)`, from the level's own positions). Nothing
+calls them yet; overlap stays legal. Checked against a sampling oracle
+(tests/ref/overlap_oracle.py). Now 1470 vectors (+48), 672 mutation gates (+5).

@@ -165,6 +165,51 @@ void runQuery(Fixture& fx, std::istringstream& in) {
     record(cls, name, ok, d.str());
 }
 
+// A region's ring as positions, in its own node order.
+std::vector<glm::vec2> ringOf(const Fixture& fx, RegionID r) {
+    std::vector<glm::vec2> ring;
+    for (NodeID id : fx.manifold.region(r).ids()) {
+        ring.push_back(fx.manifold.node(id).position);
+    }
+    return ring;
+}
+
+// OVERLAP name cls a b 0|1: do two regions share area? Either order.
+void runOverlap(Fixture& fx, std::istringstream& in) {
+    std::string name, cls, an, bn;
+    int want;
+    in >> name >> cls >> an >> bn >> want;
+    const RegionID a = fx.regionByName(an), b = fx.regionByName(bn);
+    if (a == InvalidRegion || b == InvalidRegion) {
+        record(cls, name, false, "unknown region " + an + " or " + bn);
+        return;
+    }
+    const bool ab = ringsOverlap(ringOf(fx, a), ringOf(fx, b));
+    const bool ba = ringsOverlap(ringOf(fx, b), ringOf(fx, a));
+    std::ostringstream d;
+    d << "expected " << want << ", got " << ab << " (" << an << "," << bn
+      << ") and " << ba << " (" << bn << "," << an << ")";
+    record(cls, name, ab == (want != 0) && ba == (want != 0), d.str());
+}
+
+// PAIRS name cls a-b ... | NONE: the overlapping pairs, lower id first.
+void runPairs(Fixture& fx, std::istringstream& in) {
+    std::string name, cls;
+    in >> name >> cls;
+    std::string want, tok;
+    while (in >> tok) {
+        if (tok == "NONE") continue;
+        want += (want.empty() ? "" : " ") + tok;
+    }
+    std::string got;
+    for (const auto& p : fx.manifold.overlappingPairs()) {
+        got += (got.empty() ? "" : " ") + fx.regionNames[p.first] + "-"
+             + fx.regionNames[p.second];
+    }
+    record(cls, name, got == want,
+           "expected [" + want + "], got [" + got + "]");
+}
+
 void runTopology(Fixture& fx, std::istringstream& in) {
     std::string cls;
     int wantTJ, wantOrphan, wantDup;
@@ -403,6 +448,22 @@ int main(int argc, char** argv) {
                 return 2;
             }
             fx.regionNames.push_back(rname);
+        } else if (kind == "RING") {
+            std::string rname, nm;
+            in >> rname;
+            std::vector<NodeID> ids;
+            while (in >> nm) ids.push_back(fx.manifold.findNode(nm));
+            if (fx.manifold.addRegion(ids) == InvalidRegion) {
+                std::cerr << "manifold " << currentManifold
+                          << ": addRegion refused " << rname << ": "
+                          << fx.manifold.lastRegionError() << "\n";
+                return 2;
+            }
+            fx.regionNames.push_back(rname);
+        } else if (kind == "OVERLAP") {
+            runOverlap(fx, in);
+        } else if (kind == "PAIRS") {
+            runPairs(fx, in);
         } else if (kind == "QUERY") {
             runQuery(fx, in);
         } else if (kind == "ROUNDTRIP") {

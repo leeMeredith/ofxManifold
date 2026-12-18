@@ -320,6 +320,25 @@ public:
         return out;
     }
 
+    // Every pair of the plan's regions that share area ON LEVEL k, each once,
+    // lower id first. Each region's ring is its nodes' places on that level
+    // itself -- never between levels.
+    std::vector<std::pair<RegionID, RegionID>> overlappingPairs(
+            const Manifold2D& plan, LevelID k) const {
+        std::vector<std::vector<glm::vec2>> rings;
+        for (RegionID r = 0; r < plan.regionCount(); ++r) {
+            std::vector<glm::vec2> ring;
+            for (NodeID id : plan.region(r).ids()) ring.push_back(place(plan, k, id));
+            rings.push_back(std::move(ring));
+        }
+        std::vector<std::pair<RegionID, RegionID>> out;
+        for (const auto& pr : overlappingRingPairs(rings)) {
+            out.emplace_back(static_cast<RegionID>(pr.first),
+                             static_cast<RegionID>(pr.second));
+        }
+        return out;
+    }
+
     // The floor plan's evaluation of (x, y) in the slice at level position
     // u, held to the levels there are. One level: that level's own plan.
     Evaluation floorAtPosition(const Manifold2D& plan, glm::vec2 xy, float u,
