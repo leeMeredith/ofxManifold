@@ -3724,3 +3724,31 @@ the slice that builds the feature, before any file of the new kind exists.
 
 A slice that adds a `.cpp` file says so, and a Project Generator Update comes
 before the build.
+
+## Round 3B-6: a coherent editor (planned 2026-12-17)
+
+Lee's requests, 2026-12-07; his answers, 2026-12-17: every recommendation
+taken; the second listening point sounds together with the first. 3B-6 goes
+before 3B-3c, since these fix what exists.
+
+| Slice | What |
+|---|---|
+| 3B-6r | Recon: how binding curves are drawn (why the example's O shows none), what overlap and crossing checks exist for regions, where the listening point is limited, which keys are free |
+| 3B-6a | Names: a key renames the selected node or the picked output, typed as `g` names a value. Names are already saved in the map and outputs files; only the key is missing |
+| 3B-6b | Shift-drag: the box toggles, as shift-click does -- selected nodes come out, the rest go in |
+| 3B-6c | Regions never overlap; they may share edges and corners. Refused: placing a node inside a region (unjoin, place, join again); a join whose region would cover part of, cut through, or surround another (no slicing); a move that carries a node into another region. Checked on each level. A saved map that already overlaps opens, with a warning |
+| 3B-6d | The listening point stays on the map's square, 0 to 1, as 3B-5h's nodes do; outside the regions is still silence. Editor now; the player to be asked at its spec |
+| 3B-6e | `V`: a second listening point in the editor, both sounding together, as the player's added points do |
+| 3B-6f | Tutorial: it opens on the example map -- `tab` through each output, each node's shape, colour and name explained -- then "make your own". Doc work, after 3B-6a and the recon |
+
+### Experiment, later: the Tonnetz
+
+Euler's Tonnetz (1739): a triangle grid of notes. Flat first, on one level;
+horizontal first: fifths along the rows, major and minor thirds on the two
+diagonals, so each triangle is a major or minor chord and neighbours share two
+notes. The triangle grid and `F` already make it; each node would carry its
+note as a value, and SuperCollider decides how a chord sounds. Open:
+(1) a new layout or a map file to open (lean: a map file first);
+(2) twelve notes, or a wider patch that repeats;
+(3) the note as a value on each node (lean) or in the output's name;
+(4) what "more than three" means: more notes to a chord, or more points.
