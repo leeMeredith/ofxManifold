@@ -3828,3 +3828,22 @@ calls them yet; overlap stays legal. Checked against a sampling oracle
 runs the mutant's binary. The next whole second, not "now": macOS GNU Make 3.81
 compares whole seconds, and a plain "now" can share a second with the mutant's
 binary (seen: the first attempt left `make test` RED). No behaviour change.
+
+## 3B-6c-2b done (2026-12-18)
+
+The editor now refuses any change that makes regions share area, on any level
+as it stands (never between levels). One wrapper (`Model::guarded`) lists the
+overlapping pairs before and after and restores the whole model if one is new;
+it wraps f, F, l, L, every branch of move, shapeLevel (5 6) and unshape (x).
+Pairs already there are tolerated, so an old overlapping map can be edited and
+unjoined. A node may not be placed strictly inside a region on any level (an
+edge or corner is fine). F and l/L are all or nothing and name the cell or
+region that would not join. Opening a file whose regions overlap says so in
+red. The core still allows overlap.
+
+Core fix (a bug in 3B-6c-1): `anyEdgeCrosses` now skips edge pairs that share
+an endpoint exactly. In float the cross product at a shared point is rounding
+noise above `kRingEpsilon`, so neighbours on inexact coordinates read as
+crossing (seen: two triangles on a shared diagonal after a shape on level 2).
+`segmentsCross` and `kRingEpsilon` are unchanged. Now 1488 vectors (+18),
+679 mutation gates (+7).

@@ -418,6 +418,28 @@ PAIRS pairs CROSS NONE
 OVERLAP L_square_in_notch CROSS r0 r1 0
 END
 
+MANIFOLD ov_inexact_shared_diagonal
+NODE n0 0.18811881 0.18811881 1
+NODE n1 0.81188119 0.17252475 1
+NODE n2 0.95 0.9 1
+NODE n3 0.18811881 0.81188119 1
+RING r0 n0 n1 n2
+RING r1 n0 n2 n3
+PAIRS pairs CROSS NONE
+OVERLAP inexact_shared_diagonal CROSS r0 r1 0
+END
+
+MANIFOLD ov_inexact_shared_corner
+NODE n0 0.37 0.41 1
+NODE n1 0.83 0.17 1
+NODE n2 0.91 0.62 1
+NODE n3 0.29 0.93 1
+RING r0 n0 n1 n2
+RING r1 n0 n2 n3
+PAIRS pairs CROSS NONE
+OVERLAP inexact_shared_corner CROSS r0 r1 0
+END
+
 # six regions: a chain, a surrounding one, and a triangle overlapping the chain's middle and right
 MANIFOLD ov_mix
 NODE n0 0.05 0.05 1

@@ -303,9 +303,17 @@ inline std::optional<glm::vec2> ringInteriorPoint(
 inline bool anyEdgeCrosses(const std::vector<glm::vec2>& a,
                            const std::vector<glm::vec2>& b) {
     for (std::size_t i = 0; i < a.size(); ++i) {
+        const glm::vec2& a0 = a[i];
+        const glm::vec2& a1 = a[(i + 1) % a.size()];
         for (std::size_t j = 0; j < b.size(); ++j) {
-            if (segmentsCross(a[i], a[(i + 1) % a.size()],
-                              b[j], b[(j + 1) % b.size()])) return true;
+            const glm::vec2& b0 = b[j];
+            const glm::vec2& b1 = b[(j + 1) % b.size()];
+            // Edges that meet at a shared endpoint touch there and cannot
+            // properly cross. segmentsCross cannot tell in float: the cross
+            // product at the shared point is rounding noise above its epsilon
+            // (3B-6c-2b), so the shared point is decided here, exactly.
+            if (a0 == b0 || a0 == b1 || a1 == b0 || a1 == b1) continue;
+            if (segmentsCross(a0, a1, b0, b1)) return true;
         }
     }
     return false;

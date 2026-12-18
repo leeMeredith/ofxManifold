@@ -69,6 +69,32 @@ def overlap(a: Ring, b: Ring) -> bool:
     return False
 
 
+def shares_area(a: Ring, b: Ring) -> bool:
+    """The same question as overlap(), asked fast enough to put after every
+    editor step: samples only the part of the two bounding boxes they share
+    (finer than overlap() over the same count), and none at all when that part
+    is no thicker than two margins -- no sample could be deep in both."""
+    x0 = max(min(p[0] for p in a), min(p[0] for p in b))
+    x1 = min(max(p[0] for p in a), max(p[0] for p in b))
+    y0 = max(min(p[1] for p in a), min(p[1] for p in b))
+    y1 = min(max(p[1] for p in a), max(p[1] for p in b))
+    if x1 - x0 <= 2 * MARGIN or y1 - y0 <= 2 * MARGIN:
+        return False
+    for i in range(GRID):
+        px = x0 + (x1 - x0) * (i + 0.5) / GRID
+        for j in range(GRID):
+            py = y0 + (y1 - y0) * (j + 0.5) / GRID
+            if _deep(a, px, py) and _deep(b, px, py):
+                return True
+    return False
+
+
+def strictly_inside(ring: Ring, p: tuple[float, float]) -> bool:
+    """Inside the ring and more than MARGIN from its boundary: a point on an
+    edge or a corner is not."""
+    return _deep(ring, p[0], p[1])
+
+
 def rect(x0: float, y0: float, x1: float, y1: float) -> Ring:
     return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 
@@ -103,6 +129,15 @@ CASES: tuple[Case, ...] = tuple(Case(*c) for c in [
     ("L_square_touching", L_SHAPE, rect(0.4, 0.4, 0.8, 0.8), False),
     ("L_square_overlapping", L_SHAPE, rect(0.3, 0.3, 0.7, 0.7), True),
     ("L_square_in_notch", L_SHAPE, rect(0.5, 0.5, 0.8, 0.8), False),
+    # 3B-6c-2b: neighbours that share a corner whose coordinates float cannot
+    # hold exactly. The edges meeting there must read as touching, not crossing.
+    # The first pair is shape_level step 20 (a shared diagonal).
+    ("inexact_shared_diagonal",
+     [(0.18811881, 0.18811881), (0.81188119, 0.17252475), (0.95, 0.9)],
+     [(0.18811881, 0.18811881), (0.95, 0.9), (0.18811881, 0.81188119)], False),
+    ("inexact_shared_corner",
+     [(0.37, 0.41), (0.83, 0.17), (0.91, 0.62)],
+     [(0.37, 0.41), (0.91, 0.62), (0.29, 0.93)], False),
 ])
 
 
@@ -111,3 +146,5 @@ def verify() -> None:
     for c in CASES:
         assert overlap(c.a, c.b) == c.overlaps, f"oracle disagrees: {c.name}"
         assert overlap(c.b, c.a) == c.overlaps, f"oracle not symmetric: {c.name}"
+        assert shares_area(c.a, c.b) == c.overlaps, f"shares_area: {c.name}"
+        assert shares_area(c.b, c.a) == c.overlaps, f"shares_area flipped: {c.name}"

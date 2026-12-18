@@ -226,10 +226,15 @@ public:
     //   another node of this level has.
     // Refused, nothing moved, if any node would leave the map -- 0 to 1 each
     // way, the edge a node is placed within -- or a slice would break.
+    // Refused as well if a region would come to share area with another on
+    // any level that it did not share with before (3B-6c-2b).
     Result shapeLevel(const Selection& sel, int direction, bool fine,
                       const Grid& grid);
     // The selected nodes on the current level back over their columns.
     Result unshape(const Selection& sel);
+    // Regions that share area, on any level, worded for a note on opening a
+    // file: the first pair and how many more. Empty when none do.
+    std::string overlapNote() const;
     // The current level's own plan (round 3B-5e): the floor plan with every
     // node where it is on this level. What the map draws and the mouse
     // picks from; on a map with no node off its column, the floor plan.
@@ -450,6 +455,27 @@ private:
     // slice (Levels, "sound slices"). Each such operation goes through here:
     // if it leaves the map unsound it is undone whole, and refused.
     template <typename Op> Result soundly(Op op);
+
+    // Regions may share edges and corners, never area (3B-6c-2b). Every
+    // change that moves a node or makes a region goes through here: the
+    // pairs that share area, level by level, are listed before and after,
+    // and a pair that was not there before undoes the change whole and
+    // refuses it. A refusal from the operation itself undoes it whole too.
+    // Pairs already there are tolerated, so an old map can still be edited.
+    struct OverlapPair {
+        LevelID                  level = 0;
+        std::vector<std::string> later;    // the higher region id's nodes
+        std::vector<std::string> earlier;  // the lower one's, in ring order
+    };
+    std::vector<OverlapPair> overlaps() const;
+    template <typename Op> Result guarded(Op op);
+    // The name of what a point at q is strictly inside, on which level:
+    // empty when nothing.
+    std::string insideRegion(glm::vec2 q) const;
+    Result moveUnchecked(const std::vector<std::pair<NodeID, glm::vec2>>& moves);
+    Result shapeLevelUnchecked(const Selection& sel, int direction, bool fine,
+                               const Grid& grid);
+    Result unshapeUnchecked(const Selection& sel);
     Result newLevelUnchecked(bool above);
     Result raiseUnchecked(const Selection& sel, int direction, bool fine);
     Result moveLevelUnchecked(LevelID k, float base);

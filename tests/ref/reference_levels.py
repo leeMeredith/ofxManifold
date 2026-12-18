@@ -635,6 +635,15 @@ def emit_level_overlaps(out, stack_rec):
                          sqr(0.75, 0.1, 1.0, 0.4)],
            {1: {0: (0.15, 0.0), 2: (-0.3, 0.0)}},
            "three in a row: apart; then 0-1 and 1-2 overlap, 0 and 2 touch")
+    # 3B-6c-2b: neighbours sharing a diagonal whose coordinates float cannot
+    # hold exactly, moved together by an inexact offset: touching on every
+    # level, never overlapping.
+    D1 = [(0.18811881, 0.18811881), (0.81188119, 0.17252475), (0.95, 0.9)]
+    D2 = [(0.18811881, 0.18811881), (0.95, 0.9), (0.18811881, 0.81188119)]
+    levels("ovl_inexact_diagonal", [D1, D2],
+           {1: {0: (0.017, 0.013), 1: (0.017, 0.013)}},
+           "two triangles on a shared diagonal, inexact coordinates, moved "
+           "together on level 1: touching on every level")
     out.append("")
 
 

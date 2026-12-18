@@ -588,6 +588,15 @@ SHAPED ovl_three_shaped FROM ovb_ovl_three OFFS 1:0=0.15,0 1:1=0.15,0 1:2=0.15,0
 OVERLAPS ov_ovl_three_L0 CROSS ovl_three_shaped 0 EXPECT NONE
 OVERLAPS ov_ovl_three_L1 CROSS ovl_three_shaped 1 EXPECT 0-1 1-2
 OVERLAPS ov_ovl_three_L2 CROSS ovl_three_shaped 2 EXPECT NONE
+NODES ovl_inexact_diagonal 0:0.18811881,0.18811881 1:0.81188119,0.17252475 2:0.95,0.9 3:0.18811881,0.18811881 4:0.95,0.9 5:0.18811881,0.81188119
+TRIS ovl_inexact_diagonal 0,1,2 3,4,5
+# two triangles on a shared diagonal, inexact coordinates, moved together on level 1: touching on every level
+STACK ovb_ovl_inexact_diagonal NODES ovl_inexact_diagonal OPS COPY 0 1 =1 ; COPY 1 2 =2
+HEIGHTS heights_ovb_ovl_inexact_diagonal ANALYTIC ovb_ovl_inexact_diagonal L0 0,0,0,0,0,0 L1 1,1,1,1,1,1 L2 2,2,2,2,2,2
+SHAPED ovl_inexact_diagonal_shaped FROM ovb_ovl_inexact_diagonal OFFS 1:0=0.017,0.013 1:1=0.017,0.013 1:2=0.017,0.013 1:3=0.017,0.013 1:4=0.017,0.013 1:5=0.017,0.013
+OVERLAPS ov_ovl_inexact_diagonal_L0 CROSS ovl_inexact_diagonal_shaped 0 EXPECT NONE
+OVERLAPS ov_ovl_inexact_diagonal_L1 CROSS ovl_inexact_diagonal_shaped 1 EXPECT NONE
+OVERLAPS ov_ovl_inexact_diagonal_L2 CROSS ovl_inexact_diagonal_shaped 2 EXPECT NONE
 
 
 #--------------------------------------------------------------------

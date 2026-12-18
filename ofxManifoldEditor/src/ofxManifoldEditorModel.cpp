@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <set>
 #include <sstream>
+#include <tuple>
 
 namespace ofxManifold {
 namespace editor {
@@ -420,6 +421,8 @@ Result Model::place(glm::vec2 p, const Grid& grid, NodeID* placed) {
     if (occupied(s.point, s.address, grid)) {
         return refusal("a node is already there", 1.5f);
     }
+    const std::string inside = insideRegion(s.point);
+    if (!inside.empty()) return refusal(inside, 3.0f);
     const NodeID id = placeAt(s.point);
     if (id == InvalidNode) return Result{};
     giveOutputs({id});
@@ -683,6 +686,10 @@ Result Model::layoutUnchecked(glm::vec2 p, const Grid& grid, int size,
     if (placed) placed->clear();
     const LayoutPlan plan = planLayout(p, grid, size, triangles);
     if (!plan.ok) return refusal(plan.message, 2.5f);
+    for (const glm::vec2& q : plan.points) {
+        const std::string inside = insideRegion(q);
+        if (!inside.empty()) return refusal(inside, 3.0f);
+    }
 
     // The nodes first, then their outputs level by level, so each level's
     // take one run of channels: a ring of 8 on two levels is 0-7, 8-15.
@@ -698,7 +705,15 @@ Result Model::layoutUnchecked(glm::vec2 p, const Grid& grid, int size,
     for (const auto& r : plan.regions) {
         std::vector<NodeID> region;
         for (std::size_t i : r) region.push_back(ids[i]);
-        manifold_.addRegion(region);
+        if (manifold_.addRegion(region) == InvalidRegion) {
+            std::string names;
+            for (NodeID id : region) {
+                names += (names.empty() ? "" : " ") + manifold_.node(id).name;
+            }
+            if (placed) placed->clear();
+            return refusal("refused: region " + names + " cannot be joined: "
+                           + manifold_.lastRegionError(), 3.0f);   // guarded() undoes the nodes
+        }
     }
     if (placed) *placed = ids;
     refreshTopology();
@@ -804,11 +819,21 @@ Result Model::joinCellsUnchecked(const Selection& sel, const Grid& grid,
         have.insert(ids);
     }
     std::size_t made = 0, skipped = 0;
+    std::string failed;     // the first cell that would not join: all or nothing
     auto add = [&](const std::vector<NodeID>& ring) {
         std::vector<NodeID> key = ring;
         std::sort(key.begin(), key.end());
         if (have.count(key)) { ++skipped; return; }
-        if (manifold_.addRegion(ring) == InvalidRegion) return;
+        if (manifold_.addRegion(ring) == InvalidRegion) {
+            if (failed.empty()) {
+                for (NodeID id : ring) {
+                    failed += (failed.empty() ? "" : " ") + manifold_.node(id).name;
+                }
+                failed = "refused: cell " + failed + " cannot be joined: "
+                       + manifold_.lastRegionError();
+            }
+            return;
+        }
         have.insert(key);
         ++made;
     };
@@ -837,6 +862,7 @@ Result Model::joinCellsUnchecked(const Selection& sel, const Grid& grid,
             add(ring);
         }
     }
+    if (!failed.empty()) return refusal(failed, 3.0f);   // guarded() undoes the rest
     if (made == 0) {
         return refusal(skipped ? "those cells are joined already"
                                : "no whole cell among the selected -- each "
@@ -914,6 +940,106 @@ template <typename Op> Result Model::soundly(Op op) {
     return refusal("refused: " + faultText(fault, map_.count()), 3.0f);
 }
 
+namespace {
+
+std::string namesOf(const std::vector<std::string>& v) {
+    std::string s;
+    for (const std::string& n : v) s += (s.empty() ? "" : " ") + n;
+    return s;
+}
+
+using OverlapKey = std::tuple<int, std::vector<std::string>,
+                              std::vector<std::string>>;
+
+} // namespace
+
+std::vector<Model::OverlapPair> Model::overlaps() const {
+    std::vector<OverlapPair> out;
+    auto names = [&](RegionID r) {
+        std::vector<std::string> v;
+        for (NodeID id : manifold_.region(r).ids()) v.push_back(manifold_.node(id).name);
+        return v;
+    };
+    for (LevelID k = 0; k < map_.count(); ++k) {
+        for (const auto& pr : map_.levels().overlappingPairs(manifold_, k)) {
+            OverlapPair p;
+            p.level = k;
+            p.earlier = names(pr.first);     // lower id first, as listed
+            p.later = names(pr.second);
+            out.push_back(std::move(p));
+        }
+    }
+    return out;
+}
+
+template <typename Op> Result Model::guarded(Op op) {
+    // Pairs by the NAMES of their nodes, order of the ring and of the pair
+    // aside: region ids are not stable across an edit, node names are.
+    auto key = [](const OverlapPair& p) {
+        std::vector<std::string> a = p.earlier, b = p.later;
+        std::sort(a.begin(), a.end());
+        std::sort(b.begin(), b.end());
+        if (b < a) std::swap(a, b);
+        return OverlapKey(int(p.level), a, b);
+    };
+    const Model before = *this;
+    std::set<OverlapKey> old;
+    for (const OverlapPair& p : overlaps()) old.insert(key(p));
+    const Result done = op();
+    if (done.refused) {
+        *this = before;
+        return done;
+    }
+    if (!done.changed) return done;
+    for (const OverlapPair& p : overlaps()) {
+        if (old.count(key(p))) continue;
+        *this = before;
+        return refusal("refused: " + namesOf(p.later) + " would overlap "
+                       + namesOf(p.earlier) + " on level "
+                       + std::to_string(p.level + 1), 3.0f);
+    }
+    return done;
+}
+
+std::string Model::overlapNote() const {
+    const std::vector<OverlapPair> all = overlaps();
+    if (all.empty()) return "";
+    const OverlapPair& p = all.front();
+    std::string s = "regions overlap: " + namesOf(p.earlier) + " with "
+                  + namesOf(p.later) + " on level " + std::to_string(p.level + 1);
+    if (all.size() > 1) s += " and " + std::to_string(all.size() - 1) + " more";
+    return s + "; unjoin one to fix";
+}
+
+std::string Model::insideRegion(glm::vec2 q) const {
+    for (LevelID k = 0; k < map_.count(); ++k) {
+        for (RegionID r = 0; r < manifold_.regionCount(); ++r) {
+            std::vector<glm::vec2> ring;
+            std::vector<std::string> names;
+            for (NodeID id : manifold_.region(r).ids()) {
+                ring.push_back(map_.levels().place(manifold_, k, id));
+                names.push_back(manifold_.node(id).name);
+            }
+            if (pointStrictlyInside(ring, q)) {
+                return "refused: inside " + namesOf(names) + " on level "
+                       + std::to_string(k + 1) + " -- unjoin it first";
+            }
+        }
+    }
+    return "";
+}
+
+Result Model::shapeLevel(const Selection& sel, int direction, bool fine,
+                         const Grid& grid) {
+    return guarded([&] { return shapeLevelUnchecked(sel, direction, fine, grid); });
+}
+Result Model::unshape(const Selection& sel) {
+    return guarded([&] { return unshapeUnchecked(sel); });
+}
+Result Model::move(const std::vector<std::pair<NodeID, glm::vec2>>& moves) {
+    return guarded([&] { return moveUnchecked(moves); });
+}
+
 Result Model::newLevel(bool above) {
     return soundly([&] { return newLevelUnchecked(above); });
 }
@@ -933,16 +1059,22 @@ Result Model::removeLevel() {
     return soundly([&] { return removeLevelUnchecked(); });
 }
 Result Model::join(const Selection& sel) {
-    return soundly([&] { return joinUnchecked(sel); });
+    return guarded([&] { return soundly([&] { return joinUnchecked(sel); }); });
 }
 Result Model::joinCells(const Selection& sel, const Grid& grid,
                         bool triangles) {
-    return soundly([&] { return joinCellsUnchecked(sel, grid, triangles); });
+    return guarded([&] {
+        return soundly([&] { return joinCellsUnchecked(sel, grid, triangles); });
+    });
 }
 Result Model::layout(glm::vec2 p, const Grid& grid, int size, bool triangles,
                      std::vector<NodeID>* placed, bool join) {
-    return soundly([&] {
-        return layoutUnchecked(p, grid, size, triangles, placed, join); });
+    const Result done = guarded([&] {
+        return soundly([&] {
+            return layoutUnchecked(p, grid, size, triangles, placed, join); });
+    });
+    if (done.refused && placed) placed->clear();   // restored: none exist
+    return done;
 }
 
 Manifold2D Model::levelPlan() const {
@@ -978,8 +1110,8 @@ static bool onTheMap(glm::vec2 p) {
     return p.x >= -e && p.x <= 1.0f + e && p.y >= -e && p.y <= 1.0f + e;
 }
 
-Result Model::shapeLevel(const Selection& sel, int direction, bool fine,
-                         const Grid& grid) {
+Result Model::shapeLevelUnchecked(const Selection& sel, int direction,
+                                 bool fine, const Grid& grid) {
     if (sel.size() < 2) {
         return refusal("select two or more nodes to bring in or out", 2.5f);
     }
@@ -1056,7 +1188,7 @@ Result Model::shapeLevel(const Selection& sel, int direction, bool fine,
                    + (gridded ? "a grid step" : fine ? "1%" : "5%"), 2.0f);
 }
 
-Result Model::unshape(const Selection& sel) {
+Result Model::unshapeUnchecked(const Selection& sel) {
     std::vector<std::pair<NodeID, glm::vec2>> offs;
     for (NodeID id : sel.nodes()) {
         if (map_.levels().shaped(level_, id)) offs.emplace_back(id, glm::vec2(0.0f));
@@ -1075,7 +1207,8 @@ Result Model::unshape(const Selection& sel) {
                    + " on level " + std::to_string(level_ + 1), 2.0f);
 }
 
-Result Model::move(const std::vector<std::pair<NodeID, glm::vec2>>& moves) {
+Result Model::moveUnchecked(
+        const std::vector<std::pair<NodeID, glm::vec2>>& moves) {
     // No node's place may leave the map (3B-5h): on the current level alone,
     // where it is put; its column moved, where that carries it on every
     // level. A node already off the map may be brought back.

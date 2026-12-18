@@ -26,6 +26,7 @@ sys.path.insert(0, "tests/ref")
 import reference_grids as G       # noqa: E402  snapping, independently
 import reference_regions as R     # noqa: E402  region validity, independently
 import reference_levels as LV     # noqa: E402  3B-5d: shaped maps, checked there
+import overlap_oracle as OO       # noqa: E402  3B-6c-2b: who shares area
 
 
 def fmt(x):
@@ -370,12 +371,54 @@ class Editor:
                 return True
         return False
 
+    # ---- round 3B-6c-2b: regions share edges and corners, never area ------
+    def overlap_list(self):
+        """[(level, earlier region, later region)], level by level, lower
+        region first -- every pair that shares area ON THAT LEVEL, decided by
+        the sampling oracle."""
+        out = []
+        for k in range(len(self.levels)):
+            rings = [[self.place_of(k, n) for n in r] for r in self.regions]
+            for i in range(len(rings)):
+                for j in range(i + 1, len(rings)):
+                    if OO.shares_area(rings[i], rings[j]):
+                        out.append((k, self.regions[i], self.regions[j]))
+        return out
+
+    @staticmethod
+    def overlap_key(pair):
+        k, a, b = pair
+        return (k, frozenset((frozenset(a), frozenset(b))))
+
+    def overlap_note(self):
+        """What opening a file with overlapping regions says, or "" """
+        found = self.overlap_list()
+        if not found:
+            return ""
+        k, a, b = found[0]
+        more = f" and {len(found) - 1} more" if len(found) > 1 else ""
+        return (f"regions overlap: {' '.join(a)} with {' '.join(b)} on level "
+                f"{k + 1}{more}; unjoin one to fix")
+
+    def inside_region(self, q):
+        """"" or why a node may not be placed at q: strictly inside a region
+        on some level (a node lands at the same x, y on every level)."""
+        for k in range(len(self.levels)):
+            for r in self.regions:
+                if OO.strictly_inside([self.place_of(k, n) for n in r], q):
+                    return (f"refused: inside {' '.join(r)} on level {k + 1} "
+                            "-- unjoin it first")
+        return ""
+
     def place(self, p, grid):
         q, addr = grid.snap(p)
         if not (0.0 <= q[0] <= 1.0 and 0.0 <= q[1] <= 1.0):
             return (0, 0, "")
         if self.occupied(q, addr, grid):
             return (0, 1, "a node is already there")
+        inside = self.inside_region(q)
+        if inside:
+            return (0, 1, inside)
         self.place_at(q)
         return (1, 0, "")
 
@@ -514,6 +557,10 @@ class Editor:
         ok, msg, pts, addrs, regs = self.plan_layout(p, grid, size, triangles)
         if not ok:
             return (0, 1, msg)
+        for pt in pts:
+            inside = self.inside_region(pt)
+            if inside:
+                return (0, 1, inside)
         # The nodes first, then their outputs level by level, so each level's
         # take one run of channels: a ring of 8 on two levels is 0-7, 8-15.
         names = [self.place_at(pt, outputs=False) for pt in pts]
@@ -651,11 +698,19 @@ class Editor:
             # The centre is one point whatever its spoke.
             at = {((0, 0) if a[0] == 0 else a): nm for a, nm in at.items()}
         made, skipped = [], 0
+        failed = []             # the first cell that would not join
         have = {frozenset(r) for r in self.regions}
         def add(names):
             nonlocal skipped
             if frozenset(names) in have:
                 skipped += 1
+                return
+            why = R.why_invalid([dict(self.nodes)[n] for n in names],
+                                ids=list(names))
+            if why is not None:
+                if not failed:
+                    failed.append(f"refused: cell {' '.join(names)} cannot "
+                                  f"be joined: {why}")
                 return
             self.regions.append(tuple(names))
             have.add(frozenset(names))
@@ -672,6 +727,8 @@ class Editor:
                     (r > 1 and all((r - 1, b) in at for b in range(S)))
                 if full and not inner_full:
                     add(tuple(at[(r, b)] for b in range(S)))
+        if failed:
+            return (0, 1, failed[0])    # all or nothing: the rest undone
         if not made:
             if skipped:
                 return (0, 1, "those cells are joined already")
@@ -2084,6 +2141,10 @@ S = 0.05
 TOUCH = 1e-6        # 3B-2d: Levels::kTouch
 
 
+# 3B-6c-2b: the operations that go through the overlap guard (Model::guarded)
+OVERLAP_GUARDED = ("join", "joincells", "layout", "layoutnodes", "move",
+                   "shape", "unshape")
+
 LABELS = {"place": "place", "join": "join", "unjoin": "unjoin",
           "remove": "delete", "newoutput": "new output",
           "derived": "derived output", "bind": "binding",
@@ -2150,6 +2211,10 @@ class Script:
 
     def _do(self, op, *args):
         e, s = self.ed, self.sel
+        if op in OVERLAP_GUARDED:
+            import copy
+            before_overlap = copy.deepcopy(e)
+            overlap_before = {e.overlap_key(p) for p in e.overlap_list()}
         res = {
             "place":    lambda: e.place(args[0], self.grid),
             "layout":   lambda: e.layout(args[0], self.grid, args[1], args[2]),
@@ -2170,6 +2235,7 @@ class Script:
             "move":     lambda: e.move(args[0], args[1]),
             "savepair": lambda: self.save_pair(args[0]),
             "openpair": lambda: self.open_pair(args[0]),
+            "fixture":  lambda: self.fixture(args[0], args[1]),
             "legacypair": lambda: self.write_as(args[0], "legacy"),
             "maponly":  lambda: self.write_as(args[0], None),
             "badoutputs": lambda: self.write_as(args[0], "bad"),
@@ -2218,6 +2284,21 @@ class Script:
                     res = (0, 1, "refused: " + bad)
         else:
             res = res[op]()
+        # 3B-6c-2b: no change may make regions share area that did not. Pairs
+        # that did before are tolerated; a refusal undoes the whole step.
+        if op in OVERLAP_GUARDED:
+            if res[1] or res[0] == 0:
+                pass
+            else:
+                new = [p for p in e.overlap_list()
+                       if e.overlap_key(p) not in overlap_before]
+                if new:
+                    k, a, b = new[0]
+                    self.ed = e = before_overlap
+                    res = (0, 1, f"refused: {' '.join(b)} would overlap "
+                           f"{' '.join(a)} on level {k + 1}")
+            if res[1] and e is not before_overlap:
+                self.ed = e = before_overlap
         argtxt = ""
         if op == "place":
             argtxt = f" {fmt(args[0][0])} {fmt(args[0][1])}"
@@ -2247,6 +2328,8 @@ class Script:
             argtxt = f" {args[0]}"
         elif op == "move":
             argtxt = f" {args[0]} {fmt(args[1][0])} {fmt(args[1][1])}"
+        elif op == "fixture":
+            argtxt = f" {args[0]} {args[1]}"
         self.out.append(f"DO {op}{argtxt}")
         self.out.append(f'EXPECT {res[0]} {res[1]} "{res[2]}"')
         self.out.append(f"STATE {e.dump()}")
@@ -2364,12 +2447,34 @@ class Script:
                f"{pl(len(e.regions), 'region', 'regions')}, "
                f"{pl(len(e.outputs), 'output', 'outputs')}"
                + (f", {len(e.levels)} levels" if len(e.levels) > 1 else ""))
+        note = e.overlap_note()
+        over = f" -- {note}" if note else ""
         if outs is None:
-            return (1, 0, msg + " (no outputs file)")
+            return (1, 1 if note else 0, msg + " (no outputs file)" + over)
         if outs == "bad":
             # The parser's own words follow; the runner matches the prefix.
             return (1, 1, msg + " -- outputs file refused: *")
-        return (1, 0, msg)
+        return (1, 1 if note else 0, msg + over)
+
+    def fixture(self, name, chosen):
+        """A map file written by a version that let regions overlap: read
+        from tests/fixtures/<name>.json, put on the disk as <chosen>.json
+        with no outputs file."""
+        import json
+        with open(f"tests/fixtures/{name}.json") as f:
+            doc = json.load(f)
+        snap = Editor().snapshot(flat=True)
+        nodes = [[n["id"], (n["position"][0], n["position"][1])]
+                 for n in doc["nodes"]]
+        regions = [tuple(r) for r in doc["regions"]]
+        self.disk[self.base(chosen)] = (
+            (nodes, regions) + tuple(snap[2:]), None)
+        return (0, 0, "")
+
+    def overlaps(self):
+        """OVERLAPS: what opening this map would say about overlap, or none."""
+        note = self.ed.overlap_note()
+        self.out.append(f"OVERLAPS {note if note else 'none'}")
 
     def pair(self, chosen):
         b = self.base(chosen)
@@ -2645,7 +2750,10 @@ def build():
     t.select("n0", "n2", "n1", "n3"); t.do("join")
     t.select("n0", "n1", "n2", "n3"); t.do("join")
     t.box("n3", "n1", "n0", "n2"); t.do("join")
-    t.box("n0", "n1", "n2"); t.do("join")
+    # 3B-6c-2b: a box triangle on the square's right edge (n1 n2) and a new
+    # node beyond it, not over the square, so its join still succeeds
+    t.do("place", (0.95, 0.5))
+    t.box("n1", "n2", "n4"); t.do("join")
     t.end()
 
     t = Script(out, "box_join_orders_by_angle",
@@ -2776,7 +2884,9 @@ def build():
     t = Script(out, "unjoin",
                "unjoin removes only regions made entirely of selected nodes, "
                "keeping the nodes")
-    for p in [(0.2, 0.2), (0.8, 0.2), (0.5, 0.8), (0.9, 0.9)]:
+    # 3B-6c-2b: n3 below the n0-n1 edge, so the second triangle shares that
+    # edge with the first instead of lying over it
+    for p in [(0.2, 0.2), (0.8, 0.2), (0.5, 0.8), (0.5, 0.05)]:
         t.do("place", p)
     t.select("n0", "n1", "n2"); t.do("join")
     t.select("n0", "n1", "n3"); t.do("join")
@@ -3159,6 +3269,7 @@ def build():
     build_levels_d(out)
     build_values(out)
     build_layout(out)
+    build_overlap(out)
     build_curves(out)
     build_own(out)
     build_cells(out)
@@ -3989,6 +4100,174 @@ def build_values(out):
 
 
 
+def build_overlap(out):
+    """3B-6c-2b: the editor never makes regions share area. Overlap is decided
+    by tests/ref/overlap_oracle.py; touching is allowed."""
+    square = G.Lattice((0.1, 0.0), (0.0, 0.1))
+
+    def at(t, x, y):
+        for nm, p in t.ed.nodes:
+            if abs(p[0] - x) < 1e-6 and abs(p[1] - y) < 1e-6:
+                return nm
+        raise AssertionError(f"no node at {x} {y}")
+
+    def twins(t, gap_x):
+        """Two squares side by side: A (n0-n3) on the left, B (n4-n7) on
+        the right, starting at gap_x."""
+        for p in [(0.1, 0.1), (0.4, 0.1), (0.4, 0.4), (0.1, 0.4),
+                  (gap_x, 0.1), (0.8, 0.1), (0.8, 0.4), (gap_x, 0.4)]:
+            t.do("place", p)
+        t.select("n0", "n1", "n2", "n3"); t.do("join")
+        t.select("n4", "n5", "n6", "n7"); t.do("join")
+
+    t = Script(out, "overlap_place",
+               "3B-6c-2b: a node may not be placed strictly inside a region, "
+               "on any level; on an edge it may. The node lands at the same "
+               "x, y on every level, so a place inside a LARGER region on "
+               "another level is refused too, and says which level")
+    for p in [(0.2, 0.2), (0.8, 0.2), (0.8, 0.8), (0.2, 0.8)]:
+        t.do("place", p)
+    t.box("n0", "n1", "n2", "n3"); t.do("join")
+    out.append("# inside: refused; on an edge: allowed")
+    t.do("place", (0.5, 0.5))
+    t.do("place", (0.8, 0.5))
+    t.do("place", (0.5, 0.2))
+    out.append("# level 2 opened out five times: its region reaches x = 0.117")
+    t.do("newlevel", 1)
+    t.box("n0", "n1", "n2", "n3")
+    for _ in range(5):
+        t.do("shape", 1, False)
+    out.append("# x = 0.15 is outside level 1's region and inside level 2's")
+    t.do("place", (0.15, 0.5))
+    t.do("place", (0.05, 0.5))
+    t.end()
+
+    t = Script(out, "overlap_join",
+               "3B-6c-2b: a join that would share area with a region is "
+               "refused whole, naming both; one that shares an edge, or only "
+               "a corner, is taken")
+    for p in [(0.2, 0.2), (0.8, 0.2), (0.8, 0.8), (0.2, 0.8),
+              (0.5, 0.05), (0.95, 0.5)]:
+        t.do("place", p)
+    t.box("n0", "n1", "n2", "n3"); t.do("join")
+    out.append("# below the square, on its bottom edge: shares the edge only")
+    t.select("n0", "n1", "n4"); t.do("join")
+    out.append("# across the square: refused")
+    t.select("n0", "n2", "n4"); t.do("join")
+    out.append("# beyond its right edge: taken")
+    t.select("n1", "n2", "n5"); t.do("join")
+    t.end()
+
+    t = Script(out, "overlap_cells_refused_whole",
+               "3B-6c-2b: F joins every whole cell or none. A triangle laid "
+               "over half of a 2 x 2 block: the cells it overlaps refuse F "
+               "whole, and no cell is joined", grid=square, spec=square.spec())
+    t.do("layoutnodes", (0.5, 0.5), 3, False)
+    t.select(at(t, 0.4, 0.4), at(t, 0.6, 0.4), at(t, 0.6, 0.6)); t.do("join")
+    t.select(*[nm for nm, _ in t.ed.nodes]); t.do("joincells", False)
+    out.append("# the triangle taken away: the same F joins all four")
+    t.select(at(t, 0.4, 0.4), at(t, 0.6, 0.4), at(t, 0.6, 0.6)); t.do("unjoin")
+    t.select(*[nm for nm, _ in t.ed.nodes]); t.do("joincells", False)
+    t.end()
+
+    polar2 = G.Polar((0.5, 0.5), 0.1, 2, 0.0)
+    t = Script(out, "overlap_cell_will_not_join",
+               "3B-6c-2b: a grid cell that cannot be a region (two spokes put "
+               "the centre and both spoke points on one line) refuses F with "
+               "the cell and the reason; it is not dropped quietly",
+               grid=polar2, spec=polar2.spec())
+    for p in [(0.5, 0.5), (0.6, 0.5), (0.4, 0.5)]:
+        t.do("place", p)
+    t.select("n0", "n1", "n2"); t.do("joincells", False)
+    t.end()
+
+    t = Script(out, "overlap_layout_refused_whole",
+               "3B-6c-2b: l over an existing region is refused whole: a thin "
+               "triangle between grid rows, none of the block's nodes inside "
+               "it but its cells across it, and no node is left behind")
+    for p in [(0.42, 0.45), (0.58, 0.45), (0.5, 0.47)]:
+        t.do("place", p)
+    t.select("n0", "n1", "n2"); t.do("join")
+    t.grid = square
+    out.append(f"GRID {square.spec()}")
+    t.do("layout", (0.5, 0.5), 3, False)
+    out.append("# the nodes alone, with none inside the triangle: taken")
+    t.do("layoutnodes", (0.5, 0.5), 3, False)
+    t.end()
+
+    t = Script(out, "overlap_move_plain",
+               "3B-6c-2b: a move that carries a corner into a neighbour is "
+               "refused and nothing moves; short of it, taken")
+    twins(t, 0.5)
+    t.do("move", "n1", (0.45, 0.1))
+    t.do("move", "n1", (0.6, 0.1))
+    t.do("move", "n4", (0.3, 0.1))
+    t.end()
+
+    t = Script(out, "overlap_move_levels",
+               "3B-6c-2b: on a map of two levels, B opened out on level 2 "
+               "reaches x = 0.428. Moving A's corner n1 to x = 0.47 by "
+               "column puts it into B on level 2 only: refused, naming "
+               "level 2. With 'this level only' on, level 2 refuses it the "
+               "same; on level 1 the same move is taken, and level 2 keeps "
+               "n1 where it was")
+    twins(t, 0.5)
+    t.do("newlevel", 1)
+    t.select("n4", "n5", "n6", "n7")
+    for _ in range(8):
+        t.do("shape", 1, False)
+    t.do("move", "n1", (0.47, 0.1))
+    t.do("thislevel")
+    t.do("move", "n1", (0.47, 0.1))
+    t.do("leveldown")
+    t.do("move", "n1", (0.47, 0.1))
+    t.places()
+    t.end()
+
+    t = Script(out, "overlap_shape",
+               "3B-6c-2b: 6 on a whole level only scales every region about "
+               "one centre, so it is never refused for overlap; on part of a "
+               "level it can push a region into a neighbour, and is refused "
+               "there")
+    twins(t, 0.42)
+    t.do("newlevel", 1)
+    t.select("n0", "n1", "n2", "n3", "n4", "n5", "n6", "n7")
+    for _ in range(3):
+        t.do("shape", 1, False)
+    out.append("# back over their columns, then A alone: out twice, then "
+               "into B")
+    t.do("unshape")
+    t.select("n0", "n1", "n2", "n3")
+    for _ in range(3):
+        t.do("shape", 1, False)
+    t.end()
+
+    t = Script(out, "overlap_old_map",
+               "3B-6c-2b: a map file from before the editor refused overlap "
+               "(tests/fixtures/map3_overlap_old.json) opens, says so in "
+               "red, takes an edit that adds no overlap -- even one that "
+               "moves a node of the overlapping pair -- refuses one that "
+               "adds a new overlap, and unjoins")
+    t.do("fixture", "map3_overlap_old", "overlap_old")
+    t.do("openpair", "overlap_old")
+    t.overlaps()
+    t.select("n8"); t.do("move", "n8", (0.07, 0.93))
+    t.do("move", "n6", (0.9, 0.95))
+    out.append("# a new overlap on an old map is still refused")
+    t.select("n8", "n0", "n1"); t.do("join")
+    t.select("n0", "n1", "n2", "n3"); t.do("unjoin")
+    t.overlaps()
+    t.end()
+
+    t = Script(out, "overlap_builtin_maps",
+               "3B-6c-2b: the three built-in maps have no region sharing "
+               "area with another, on any level")
+    for op in ("example", "room", "octahedron"):
+        t.do(op)
+        t.overlaps()
+    t.end()
+
+
 def build_layout(out):
     out.append("#" + "-" * 68)
     out.append("# ROUND 3A-8: A RING OR A BLOCK IN ONE STEP")
@@ -4006,7 +4285,11 @@ def build_layout(out):
     t.do("layout", (0.52, 0.79), 1, False)
     t.do("layout", (0.5, 0.82), 1, False)
     t.do("layout", (0.51, 0.49), 1, False)
+    # 3B-6c-2b: rings on one grid nest, and nested regions overlap: each ring
+    # is undone before the next goes down
+    t.do("undo")
     t.do("layout", (0.5, 0.95), 1, False)
+    t.do("undo")
     out.append("# the outermost ring that fits: radius 0.5 touches the edges")
     t.do("layout", (0.5, 1.0), 1, False)
     t.do("undo")
@@ -4272,7 +4555,8 @@ def build_cells(out):
     t.keys()
     t.do("levelup"); t.do("levelup")
     out.append("# auto-output is still off: a node placed now starts unbound")
-    t.do("place", (0.5, 0.5))
+    out.append("# (beside the room: a node inside its floor would be refused)")
+    t.do("place", (0.5, 0.9))
     t.do("undo"); t.do("undo"); t.do("redo")
     t.end()
 

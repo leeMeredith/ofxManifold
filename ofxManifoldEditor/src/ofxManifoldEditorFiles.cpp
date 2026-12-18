@@ -180,6 +180,14 @@ Result openPair(Model& model, const std::string& chosen) {
     const std::size_t outs = map.level(0).targetCount();
     const std::size_t levels = map.count();
     model.adopt(std::move(m), std::move(map));
+    // Overlap is legal in a file (the core allows it) but the editor will
+    // not make it: say so, in red, and the way out.
+    const std::string overlap = model.overlapNote();
+    if (!overlap.empty()) {
+        note += " -- " + overlap;
+        r.refused = true;
+        r.seconds = 6.0f;
+    }
     r.changed = true;
     r.message = "opened " + p.name + ": " + plural(nodes, " node", " nodes")
               + ", " + plural(regions, " region", " regions") + ", "

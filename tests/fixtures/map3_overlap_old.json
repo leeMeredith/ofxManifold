@@ -1,0 +1,100 @@
+{
+  "version": 3,
+  "space": "normalized",
+  "nodes": [
+    {
+      "id": "n0",
+      "position": [
+        0.1,
+        0.1
+      ],
+      "weight": 1
+    },
+    {
+      "id": "n1",
+      "position": [
+        0.6,
+        0.1
+      ],
+      "weight": 1
+    },
+    {
+      "id": "n2",
+      "position": [
+        0.6,
+        0.6
+      ],
+      "weight": 1
+    },
+    {
+      "id": "n3",
+      "position": [
+        0.1,
+        0.6
+      ],
+      "weight": 1
+    },
+    {
+      "id": "n4",
+      "position": [
+        0.4,
+        0.4
+      ],
+      "weight": 1
+    },
+    {
+      "id": "n5",
+      "position": [
+        0.9,
+        0.4
+      ],
+      "weight": 1
+    },
+    {
+      "id": "n6",
+      "position": [
+        0.9,
+        0.9
+      ],
+      "weight": 1
+    },
+    {
+      "id": "n7",
+      "position": [
+        0.4,
+        0.9
+      ],
+      "weight": 1
+    },
+    {
+      "id": "n8",
+      "position": [
+        0.05,
+        0.95
+      ],
+      "weight": 1
+    }
+  ],
+  "regions": [
+    [
+      "n0",
+      "n1",
+      "n2",
+      "n3"
+    ],
+    [
+      "n4",
+      "n5",
+      "n6",
+      "n7"
+    ]
+  ],
+  "values": [],
+  "levels": [
+    {
+      "base": 0,
+      "heights": [],
+      "values": []
+    }
+  ]
+}

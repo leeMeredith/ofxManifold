@@ -421,6 +421,16 @@ int main(int argc, char** argv) {
                 std::string nm; in >> nm;
                 op = [nm](Model& m) { return openPair(m, kScratch + nm); };
             }
+            else if (lastOp == "fixture") {
+                // A map file from before the editor refused overlap, copied
+                // as it is from tests/fixtures; the model is untouched.
+                std::string from, nm; in >> from >> nm;
+                const FilePair p = pairFor(kScratch + nm);
+                std::filesystem::copy_file(
+                    "tests/fixtures/" + from + ".json", p.map,
+                    std::filesystem::copy_options::overwrite_existing);
+                op = [](Model&) { return Result{}; };
+            }
             else if (lastOp == "legacypair" || lastOp == "maponly"
                      || lastOp == "badoutputs") {
                 // Files written some other way than savePair: as an earlier
@@ -837,6 +847,18 @@ int main(int argc, char** argv) {
             if (ok && !sameState(want, got)) {
                 ok = false;
                 why << "values at the point: want " << want << ", got " << got;
+            }
+        } else if (kind == "OVERLAPS") {
+            // OVERLAPS <the note opening a file would carry> | none (3B-6c-2b)
+            std::string want;
+            std::getline(in, want);
+            if (!want.empty() && want[0] == ' ') want.erase(0, 1);
+            std::string got = md.overlapNote();
+            if (got.empty()) got = "none";
+            if (ok && got != want) {
+                ok = false;
+                why << "overlap note: want \"" << want << "\", got \"" << got
+                    << "\"";
             }
         } else if (kind == "CELLS") {
             int tri; std::size_t want;
