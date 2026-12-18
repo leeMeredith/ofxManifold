@@ -41,6 +41,12 @@ float listenStart(const Model& model, const Evaluation& floor);
 // point.
 LevelID levelReached(const Model& model, const Evaluation& floor, float z);
 
+// The listening point kept on the map (3B-6d): x and y each held to 0..1, the
+// square nodes are kept in (3B-5h). Inside is unchanged; past an edge it stops
+// at the edge. Inside the square but outside every region is allowed -- that
+// is silence. Height is NOT limited: see glide().
+glm::vec2 keepOnMap(glm::vec2 p);
+
 // The listening point's height after holding up (+1) or down (-1) for
 // `seconds`. Nothing special happens at a level: the point glides through.
 float glide(float z, int direction, bool fine, float seconds);

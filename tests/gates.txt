@@ -3528,3 +3528,31 @@ file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
 find:     const bool gridded = grid.mode() != GridMode::Free;
 replace:     const bool gridded = false;
 
+# ---- 3B-6d: the listening point stays on the map ----
+
+gate: 6d: the listening point is not kept on the map
+file: ofxManifoldEditor/src/ofxManifoldEditorListening.cpp
+find:     return {std::clamp(p.x, 0.0f, 1.0f), std::clamp(p.y, 0.0f, 1.0f)};
+replace:     return p;
+
+gate: 6d: only x of the listening point is kept on the map
+file: ofxManifoldEditor/src/ofxManifoldEditorListening.cpp
+find: std::clamp(p.y, 0.0f, 1.0f)
+replace: p.y
+
+gate: 6d: the listening point is kept to the wrong range
+file: ofxManifoldEditor/src/ofxManifoldEditorListening.cpp
+find: std::clamp(p.x, 0.0f, 1.0f)
+replace: std::clamp(p.x, 0.0f, 2.0f)
+
+gate: 6d: a shift-box that empties the selection leaves it unordered
+file: ofxManifoldEditor/src/ofxManifoldEditorSelection.cpp
+find:     ordered_ = false;\n    if (nodes_.empty()) ordered_ = true;
+replace:     ordered_ = false;
+nl: yes
+
+gate: 6d: a shift-click that empties the selection leaves it unordered
+file: ofxManifoldEditor/src/ofxManifoldEditorSelection.cpp
+find:     else nodes_.push_back(id);\n    if (nodes_.empty()) ordered_ = true;
+replace:     else nodes_.push_back(id);
+nl: yes

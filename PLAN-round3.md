@@ -3783,3 +3783,12 @@ Shift-drag toggles: a drag box begun with shift toggles every node inside it
 shift from the press (`boxToggles`). LevelView has no box. Three editor
 vectors (shift box over a mix, over nothing, plain box) and two gates (shift box
 only adds; shift box replaces). Now 1419 vectors, 662 mutation gates.
+
+### 3B-6d done, 2026-12-17
+
+The listening point stays on the map: `keepOnMap` (Listening) holds x and y
+to 0..1, used at both mouse sites in example-editor (press and drag); height
+and glide are not limited. A selection emptied by `toggleFromBox` (or
+`toggle`) is ordered again, as after clear(). Three editor vectors (clamp;
+box-emptied then click-order join; shift-click-emptied likewise) and five gates.
+Now 1422 vectors, 667 mutation gates.

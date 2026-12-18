@@ -375,7 +375,7 @@ void ofApp::mousePressed(int x, int y, int) {
     // mid-drag does not turn a listening drag into an editing one.
     pressAudition = auditioning();
     if (pressAudition) {
-        auditionPoint = renderer->toManifold(screen);
+        auditionPoint = keepOnMap(renderer->toManifold(screen));
         return;
     }
 
@@ -439,7 +439,7 @@ void ofApp::mouseDragged(int x, int y, int) {
     }
     if (pressInChart) return;
     if (pressAudition) {
-        auditionPoint = renderer->toManifold(screen);
+        auditionPoint = keepOnMap(renderer->toManifold(screen));
         return;
     }
     if (pressingEmpty) {

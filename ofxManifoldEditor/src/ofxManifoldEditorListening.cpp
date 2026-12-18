@@ -1,5 +1,6 @@
 #include "ofxManifoldEditorListening.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace ofxManifold {
@@ -20,6 +21,10 @@ LevelID levelReached(const Model& model, const Evaluation& floor, float z) {
     const float at = std::floor(u + 1e-6f);
     if (!(at > 0.0f)) return 0;
     return std::min(LevelID(at), LevelID(n - 1));
+}
+
+glm::vec2 keepOnMap(glm::vec2 p) {
+    return {std::clamp(p.x, 0.0f, 1.0f), std::clamp(p.y, 0.0f, 1.0f)};
 }
 
 float glide(float z, int direction, bool fine, float seconds) {

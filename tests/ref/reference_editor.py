@@ -2535,6 +2535,11 @@ class Script:
                         + f" EXPECT {fmt(z)}")
         return z
 
+    def clamp(self, x, y):
+        """The listening point kept on the map: each of x, y held to 0..1."""
+        cx, cy = min(max(x, 0.0), 1.0), min(max(y, 0.0), 1.0)
+        self.out.append(f"CLAMP {fmt(x)} {fmt(y)} EXPECT {fmt(cx)} {fmt(cy)}")
+
     def glide(self, z, direction, fine, seconds):
         """Holding up or down while auditioning: 0.25 a second, or 0.05
         with shift. Passing a level is nothing special."""
@@ -2562,6 +2567,8 @@ class Script:
             self.sel.remove(n)
         else:
             self.sel.append(n)
+        if not self.sel:
+            self.ordered = True        # emptied: ordered again, as clear()
         self.out.append(f"SEL toggle {n}")
 
     def box(self, *names):
@@ -2582,6 +2589,8 @@ class Script:
             else:
                 self.sel.append(n)
             self.ordered = False
+        if not self.sel:
+            self.ordered = True        # emptied: ordered again, as clear()
         self.out.append("SEL boxtoggle " + " ".join(names))
 
     def clear_sel(self):
@@ -2675,6 +2684,42 @@ def build():
     t.select("n2", "n0", "n1")
     t.box_toggle()
     t.do("join")                           # still joined in CLICK order
+    t.end()
+
+    t = Script(out, "box_toggle_emptied_is_ordered",
+               "a shift-box that empties the selection leaves it ordered again, "
+               "as clear() does: the next picks, in an order that is NOT angle "
+               "order, join in click order")
+    for p in [(0.2, 0.2), (0.8, 0.2), (0.8, 0.8), (0.2, 0.8)]:
+        t.do("place", p)
+    t.select("n0", "n1")
+    t.box_toggle("n0", "n1")               # empties it
+    t.toggle("n0"); t.toggle("n2"); t.toggle("n1")
+    t.do("join")                           # click order n0 n2 n1
+    t.end()
+
+    t = Script(out, "click_toggle_emptied_is_ordered",
+               "a shift-click that empties a box-made selection leaves it "
+               "ordered again: the next picks join in click order")
+    for p in [(0.2, 0.2), (0.8, 0.2), (0.8, 0.8), (0.2, 0.8)]:
+        t.do("place", p)
+    t.box("n0")                            # unordered, one node
+    t.toggle("n0")                         # empties it
+    t.toggle("n0"); t.toggle("n2"); t.toggle("n1")
+    t.do("join")                           # click order n0 n2 n1
+    t.end()
+
+    t = Script(out, "listening_point_kept_on_map",
+               "the listening point is held to the square 0..1 in x and y: "
+               "inside unchanged, stopped at each edge, a corner held in both, "
+               "exactly on an edge unchanged")
+    t.clamp(0.3, 0.7)                      # inside
+    t.clamp(0.0, 0.0); t.clamp(1.0, 1.0); t.clamp(0.0, 1.0)   # on edges
+    t.clamp(-0.4, 0.5)                     # past left
+    t.clamp(1.6, 0.5)                      # past right
+    t.clamp(0.5, -0.25)                    # past top (y low)
+    t.clamp(0.5, 1.3)                      # past bottom (y high)
+    t.clamp(1.5, -2.0); t.clamp(-1.0, 3.0)  # past corners
     t.end()
 
     t = Script(out, "plain_box_replaces",

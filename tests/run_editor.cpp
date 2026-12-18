@@ -904,6 +904,16 @@ int main(int argc, char** argv) {
                 ok = false;
                 why << "audition starts at " << got << ", expected " << want;
             }
+        } else if (kind == "CLAMP") {
+            float x, y, wx, wy; std::string kw;
+            in >> x >> y >> kw >> wx >> wy;
+            const glm::vec2 got = keepOnMap({x, y});
+            if (ok && (std::fabs(got.x - wx) > tolerance
+                    || std::fabs(got.y - wy) > tolerance)) {
+                ok = false;
+                why << "keepOnMap(" << x << ", " << y << ") gave " << got.x
+                    << ", " << got.y << ", expected " << wx << ", " << wy;
+            }
         } else if (kind == "GLIDE") {
             float z, secs, want; int dir, fine; std::string kw;
             in >> z >> dir >> fine >> secs >> kw >> want;

@@ -32,7 +32,8 @@ public:
     // Just this node, as a plain click on it does.
     void only(NodeID id);
 
-    // Shift-click: add it, or remove it if already there. Order is kept.
+    // Shift-click: add it, or remove it if already there. Order is kept -- but a
+    // selection emptied this way is ordered again, as after clear().
     void toggle(NodeID id);
 
     // A node caught by a box. A box has no order, so the selection loses its.
@@ -40,7 +41,9 @@ public:
 
     // A node caught by a shift-box: in the selection it comes out, otherwise it
     // goes in, as shift-click does for one node. A box has no order, so the
-    // selection loses its (as addFromBox does) once any node is caught.
+    // selection loses its (as addFromBox does) once any node is caught -- unless
+    // the toggle leaves nothing selected: then it is ordered again, as after
+    // clear(), so the next picks keep click order.
     void toggleFromBox(NodeID id);
 
     // Every node, in index order. Leaves the ordered flag as it was.
