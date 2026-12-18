@@ -38,6 +38,11 @@ public:
     // A node caught by a box. A box has no order, so the selection loses its.
     void addFromBox(NodeID id);
 
+    // A node caught by a shift-box: in the selection it comes out, otherwise it
+    // goes in, as shift-click does for one node. A box has no order, so the
+    // selection loses its (as addFromBox does) once any node is caught.
+    void toggleFromBox(NodeID id);
+
     // Every node, in index order. Leaves the ordered flag as it was.
     void selectAll(std::size_t nodeCount);
 

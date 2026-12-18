@@ -391,6 +391,7 @@ void ofApp::mousePressed(int x, int y, int) {
         // not also place a node. Noted now, acted on at release, since a drag
         // from here is still a box select.
         pressHadSelection = !selection.empty();
+        boxToggles = shift;
         if (!shift) selection.clear();
         return;
     }
@@ -509,7 +510,8 @@ void ofApp::mouseReleased(int x, int y, int) {
             if (!pressHadSelection) placeAt(renderer->toManifold(screen));
             return;
         }
-        // Otherwise a box: every node inside it joins the selection.
+        // Otherwise a box. Begun with shift it toggles every node inside it;
+        // without, the press cleared the selection and it selects them.
         const float x0 = std::min(pressScreen.x, screen.x);
         const float x1 = std::max(pressScreen.x, screen.x);
         const float y0 = std::min(pressScreen.y, screen.y);
@@ -518,7 +520,8 @@ void ofApp::mouseReleased(int x, int y, int) {
             const NodeID id = NodeID(i);
             const glm::vec2 p = renderer->toScreen(shown.node(id).position);
             if (p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) {
-                selection.addFromBox(id);
+                if (boxToggles) selection.toggleFromBox(id);
+                else selection.addFromBox(id);
             }
         }
         return;

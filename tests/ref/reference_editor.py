@@ -2573,6 +2573,17 @@ class Script:
                 self.ordered = False
         self.out.append("SEL box " + " ".join(names))
 
+    def box_toggle(self, *names):
+        """A shift-box: each node inside comes out of the selection if it was
+        in, goes in if not. No clear. A box has no order."""
+        for n in names:
+            if n in self.sel:
+                self.sel.remove(n)
+            else:
+                self.sel.append(n)
+            self.ordered = False
+        self.out.append("SEL boxtoggle " + " ".join(names))
+
     def clear_sel(self):
         self.sel, self.ordered = [], True
         self.out.append("SEL clear")
@@ -2640,6 +2651,40 @@ def build():
     t.box("n0", "n2", "n1", "n3"); t.do("join")
     t.select("n0", "n2", "n1", "n3"); t.do("unjoin")
     t.select("n0", "n2", "n1", "n3"); t.do("join")
+    t.end()
+
+    t = Script(out, "shift_box_toggles",
+               "a box begun with shift toggles every node inside it: selected "
+               "nodes come out, the others go in, the rest are untouched, and "
+               "a box has no order so a join then goes by angle")
+    for p in [(0.2, 0.2), (0.8, 0.2), (0.8, 0.8), (0.2, 0.8)]:
+        t.do("place", p)
+    t.select("n0", "n1")
+    t.box_toggle("n1", "n2", "n3")
+    t.do("place", (1.3, 0.5))              # off the map: only shows the state
+    t.do("join")                           # n0 n2 n3, unordered
+    t.box_toggle("n0", "n2", "n3")         # exactly the selection: empties it
+    t.do("place", (1.3, 0.5))
+    t.end()
+
+    t = Script(out, "shift_box_over_nothing",
+               "a shift-box that catches no node leaves the selection exactly "
+               "as it was, and its click order")
+    for p in [(0.2, 0.2), (0.8, 0.2), (0.8, 0.8)]:
+        t.do("place", p)
+    t.select("n2", "n0", "n1")
+    t.box_toggle()
+    t.do("join")                           # still joined in CLICK order
+    t.end()
+
+    t = Script(out, "plain_box_replaces",
+               "a box without shift is unchanged: it clears the selection and "
+               "selects what it covers")
+    for p in [(0.2, 0.2), (0.8, 0.2), (0.8, 0.8), (0.2, 0.8)]:
+        t.do("place", p)
+    t.select("n0", "n1")
+    t.box("n1", "n2", "n3")
+    t.do("join")                           # n1 n2 n3 only, angle order
     t.end()
 
     t = Script(out, "current_output_follows_renumbering",

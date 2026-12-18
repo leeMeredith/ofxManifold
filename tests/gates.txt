@@ -564,6 +564,18 @@ find:     nodes_.push_back(id);\n    ordered_ = false;
 replace:     nodes_.push_back(id);
 nl: yes
 
+gate: Shift box only adds, as the plain box does
+file: ofxManifoldEditor/src/ofxManifoldEditorSelection.cpp
+find:     if (it != nodes_.end()) nodes_.erase(it);\n    else nodes_.push_back(id);\n    ordered_ = false;
+replace:     if (it == nodes_.end()) nodes_.push_back(id);\n    ordered_ = false;
+nl: yes
+
+gate: Shift box replaces the selection
+file: ofxManifoldEditor/src/ofxManifoldEditorSelection.cpp
+find: void Selection::toggleFromBox(NodeID id) {
+replace: void Selection::toggleFromBox(NodeID id) {\n    clear();
+nl: yes
+
 gate: Faders not narrowed as outputs are added
 file: ofxManifoldEditor/src/ofxManifoldEditorChartLayout.cpp
 find:     bw = std::min(46.0f, std::max(2.0f, bw));

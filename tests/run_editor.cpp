@@ -330,6 +330,7 @@ int main(int argc, char** argv) {
                 if (op == "only") sel.only(id);
                 else if (op == "toggle") sel.toggle(id);
                 else if (op == "box") sel.addFromBox(id);
+                else if (op == "boxtoggle") sel.toggleFromBox(id);
             }
         } else if (kind == "DO") {
             in >> lastOp;

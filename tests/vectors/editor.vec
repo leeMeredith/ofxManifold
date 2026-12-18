@@ -143,6 +143,81 @@ EXPECT 0 1 "refused: self-intersecting (in click order)"
 STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1
 ENDEDIT
 
+# a box begun with shift toggles every node inside it: selected nodes come out, the others go in, the rest are untouched, and a box has no order so a join then goes by angle
+EDIT shift_box_toggles ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.8
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+DO place 0.2 0.8
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1
+SEL only n0
+SEL toggle n1
+SEL boxtoggle n1 n2 n3
+DO place 1.3 0.5
+EXPECT 0 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1
+DO join
+EXPECT 1 0 "joined 3 nodes in angle order"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1
+SEL boxtoggle n0 n2 n3
+DO place 1.3 0.5
+EXPECT 0 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n0,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1
+ENDEDIT
+
+# a shift-box that catches no node leaves the selection exactly as it was, and its click order
+EDIT shift_box_over_nothing ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.8
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+SEL only n2
+SEL toggle n0
+SEL toggle n1
+SEL boxtoggle 
+DO join
+EXPECT 1 0 "joined 3 nodes in click order"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 | R n2,n0,n1 | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+ENDEDIT
+
+# a box without shift is unchanged: it clears the selection and selects what it covers
+EDIT plain_box_replaces ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.8
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+DO place 0.2 0.8
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1
+SEL only n0
+SEL toggle n1
+SEL clear
+SEL box n1 n2 n3
+DO join
+EXPECT 1 0 "joined 3 nodes in angle order"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.8,0.8 n3@0.2,0.8 | R n1,n2,n3 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 | D  | C n0 | S n0 | A 1
+ENDEDIT
+
 # removing an output that comes BEFORE the current one: output ids after it shift down, so the current output must shift with them and still name the same output. Every earlier removal hit the current output or one after it
 EDIT current_output_follows_renumbering ANALYTIC
 GRID FREE

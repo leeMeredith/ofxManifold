@@ -206,6 +206,7 @@ private:
     ofxManifold::GridAddress anchorAddr;
     bool      pressingEmpty = false;           // a click places, a drag boxes
     bool      pressHadSelection = false;       // ...unless it only deselects
+    bool      boxToggles = false;              // shift was held: the box toggles
     ofxManifold::editor::Model dragBefore;     // the state a drag began from
     bool      dragMoved = false;               // did any part of it land
     glm::vec2 pressScreen{0.0f, 0.0f};

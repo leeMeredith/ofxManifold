@@ -3775,3 +3775,11 @@ recommendation, and put renaming last, as nothing else waits on it.
   in use, ending in a dash and a number.
 - **Briefs**: each brief and its report are committed with their slice, in
   docs/briefs/.
+
+### 3B-6b done, 2026-12-17
+
+Shift-drag toggles: a drag box begun with shift toggles every node inside it
+(`Selection::toggleFromBox`); without shift it is unchanged. `ofApp` remembers
+shift from the press (`boxToggles`). LevelView has no box. Three editor
+vectors (shift box over a mix, over nothing, plain box) and two gates (shift box
+only adds; shift box replaces). Now 1419 vectors, 662 mutation gates.

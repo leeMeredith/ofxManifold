@@ -31,6 +31,13 @@ void Selection::addFromBox(NodeID id) {
     ordered_ = false;
 }
 
+void Selection::toggleFromBox(NodeID id) {
+    auto it = std::find(nodes_.begin(), nodes_.end(), id);
+    if (it != nodes_.end()) nodes_.erase(it);
+    else nodes_.push_back(id);
+    ordered_ = false;
+}
+
 void Selection::selectAll(std::size_t nodeCount) {
     nodes_.clear();
     for (std::size_t i = 0; i < nodeCount; ++i) {
