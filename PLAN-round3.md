@@ -3752,3 +3752,26 @@ note as a value, and SuperCollider decides how a chord sounds. Open:
 (2) twelve notes, or a wider patch that repeats;
 (3) the note as a value on each node (lean) or in the output's name;
 (4) what "more than three" means: more notes to a chord, or more points.
+
+### 3B-6: answers, 2026-12-17, after recon 3B-6r
+
+Recon: docs/briefs/2026-12-17-3B-6r-recon-report.md. Lee took every
+recommendation, and put renaming last, as nothing else waits on it.
+
+- **Order**: 6b shift-drag, 6d the listening point on the map, 6c regions
+  never overlap, 6g curves to faders, 6e `V`, 6a renaming, then 6f the
+  tutorial last, since it explains names.
+- **6c** reverses a decision: overlap was allowed by design (ofxManifold2D.h,
+  near line 152). From 3B-6c on, regions may share edges and corners only.
+- **6g (new)**: a node bound to an output no node owns (front, left, the
+  example's O) draws a curve to that output's fader. Today a curve is drawn
+  only to an output named after a node (Model::linkLines).
+- **6e**: the second point shows its own halos on the map; the faders follow
+  whichever point was moved last.
+- **6a**: shift-Z renames the picked output, else the one selected node,
+  typed as `z` renames a value. A node's own outputs follow it, level copies
+  too (n3 to kick: n3-2 to kick-2); an owned output is renamed through its
+  node; outputs no node owns are renamed directly. Refused: empty, already
+  in use, ending in a dash and a number.
+- **Briefs**: each brief and its report are committed with their slice, in
+  docs/briefs/.
