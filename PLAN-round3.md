@@ -3792,3 +3792,23 @@ and glide are not limited. A selection emptied by `toggleFromBox` (or
 `toggle`) is ordered again, as after clear(). Three editor vectors (clamp;
 box-emptied then click-order join; shift-click-emptied likewise) and five gates.
 Now 1422 vectors, 667 mutation gates.
+
+### 3B-6c: answers, 2026-12-18, after recon 3B-6c
+
+Recon: docs/briefs/2026-12-17-3B-6c-recon-report.md.
+
+- **The rule lives in the editor.** The core keeps overlap legal for code
+  users (ofxManifold2D.h near line 153; example-basic key 3 and the
+  "overlap" fixture are unchanged).
+- **Each level as it stands, never between levels.** Shaping a level unto
+  itself is unaffected: 5 and 6 on a whole level scale every region
+  together, and heights keep their own refusals. Refused only when part of
+  a level is pushed into a neighbouring region's area on that level.
+- **A node exactly on a region's edge may be placed**; only inside is
+  refused.
+- **Two builds.** 6c-1: the geometry (two regions share area or not;
+  touching at an edge or corner does not count), the overlapping pairs on
+  the floor plan and on each level; no behaviour changes. 6c-2: the editor
+  refuses through one wrapper (save, change, check every level, restore);
+  F, l, L and the loaders no longer drop a failed join silently; opening a
+  map that overlaps shows a red note naming the pairs.
