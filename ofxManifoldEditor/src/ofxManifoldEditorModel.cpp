@@ -148,10 +148,12 @@ void Model::loadExample() {
 
     // A fan of four triangles...
     const auto O = manifold_.addNode("O", {0.30f, 0.50f});
-    const auto N = manifold_.addNode("N", {0.30f, 0.80f});
-    const auto E = manifold_.addNode("E", {0.50f, 0.50f});
-    const auto S = manifold_.addNode("S", {0.30f, 0.20f});
-    const auto W = manifold_.addNode("W", {0.10f, 0.50f});
+    // The compass nodes are named after the outputs they feed, so each output
+    // has an owner and its binding draws a curve (3B-6g).
+    const auto N = manifold_.addNode("front", {0.30f, 0.80f});
+    const auto E = manifold_.addNode("right", {0.50f, 0.50f});
+    const auto S = manifold_.addNode("rear", {0.30f, 0.20f});
+    const auto W = manifold_.addNode("left", {0.10f, 0.50f});
     manifold_.addTriangle(O, N, E);
     manifold_.addTriangle(O, E, S);
     manifold_.addTriangle(O, S, W);
@@ -167,14 +169,15 @@ void Model::loadExample() {
 
     // Outputs, and bindings chosen so every node shape appears at once:
     //
-    //   N W E S   terminal, one output each      filled circle
+    //   front left right rear
+    //             terminal, one output each      filled circle
     //   O         composite, all four            filled triangle
     //   A         bound to nothing               hollow square
     //   B         right, and half to silence     circle, half filled
     //   C         left and right                 triangle
     //   D         rear, and a quarter silent     circle, three-quarters filled
     //
-    // plus a derived "sub" fed by N and O, at its own channel.
+    // plus a derived "sub" fed by front and O, at its own channel.
     map_ = Map3D();
     level_ = 0;
     currentValue_ = NoValue;

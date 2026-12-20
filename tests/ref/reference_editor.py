@@ -1702,19 +1702,19 @@ class Editor:
 
     def example(self):
         self.new_empty()
-        for nm, p in [("O", (0.30, 0.50)), ("N", (0.30, 0.80)),
-                      ("E", (0.50, 0.50)), ("S", (0.30, 0.20)),
-                      ("W", (0.10, 0.50)), ("A", (0.65, 0.35)),
+        for nm, p in [("O", (0.30, 0.50)), ("front", (0.30, 0.80)),
+                      ("right", (0.50, 0.50)), ("rear", (0.30, 0.20)),
+                      ("left", (0.10, 0.50)), ("A", (0.65, 0.35)),
                       ("B", (0.90, 0.35)), ("C", (0.90, 0.65)),
                       ("D", (0.65, 0.65))]:
             self.nodes.append([nm, p])
-        self.regions = [("O", "N", "E"), ("O", "E", "S"), ("O", "S", "W"),
-                        ("O", "W", "N"), ("A", "B", "C", "D")]
+        self.regions = [("O", "front", "right"), ("O", "right", "rear"),
+                        ("O", "rear", "left"), ("O", "left", "front"),
+                        ("A", "B", "C", "D")]
         for i, nm in enumerate(["front", "left", "right", "rear"]):
             self.outputs.append([nm, i, 1.0])
-        for n, o in [("N", "front"), ("W", "left"), ("E", "right"),
-                     ("S", "rear")]:
-            self.bind_one(n, o)
+        for n in ["front", "left", "right", "rear"]:
+            self.bind_one(n, n)
         for o in ["front", "left", "right", "rear"]:
             self.bind_one("O", o)
         self.bind_one("B", "right")
@@ -1723,7 +1723,7 @@ class Editor:
         self.bind_one("C", "right")
         self.bind_one("D", "rear")
         self.silence_one("D", 1.0 / 3.0)
-        self.derived = [["sub", 4, ["N", "O"]]]
+        self.derived = [["sub", 4, ["front", "O"]]]
         self.select_only("front")
 
     def room(self):
@@ -2939,7 +2939,7 @@ def build():
                "one. A fill step now moves every shape by exactly 5%")
     t.do("example")
     t.select("O"); t.do("fill", -1, False)     # the triangle: 100% -> 95%
-    t.select("N"); t.do("fill", -1, False)     # a circle:     100% -> 95%
+    t.select("front"); t.do("fill", -1, False)     # a circle:     100% -> 95%
     t.select("C"); t.do("fill", -1, False)     # two outputs:  100% -> 95%
     t.end()
 
@@ -3084,7 +3084,7 @@ def build():
                "a selected node that a derived output reads from is marked "
                "on that fader: a tap, a copy the node loses nothing to")
     t.do("example")
-    t.select("N"); t.taps()
+    t.select("front"); t.taps()
     t.select("O", "A"); t.taps()
     t.select("A"); t.taps()
     t.end()
@@ -3372,7 +3372,7 @@ def build_levels(out):
 
     t = Script(out, "levels_new_and_switch",
                "the example map: n copies the level above, halfway to the "
-               "next or a quarter beyond the top; N below. The new level "
+               "next or a quarter beyond the top; front below. The new level "
                "becomes current. Up and down move between levels and stop "
                "at the ends; they are not undo steps, new levels are")
     t.do("example")
@@ -3383,10 +3383,10 @@ def build_levels(out):
     t.do("newlevel", 1)
     t.do("levelup")
     t.do("leveldown")
-    out.append("# N from the middle level: halfway down to the ground")
+    out.append("# front from the middle level: halfway down to the ground")
     t.do("newlevel", 0)
     t.do("leveldown")
-    out.append("# N from the ground: a quarter below it")
+    out.append("# front from the ground: a quarter below it")
     t.do("newlevel", 0)
     t.do("leveldown")
     t.do("undo"); t.do("undo"); t.do("redo")
@@ -3399,7 +3399,7 @@ def build_levels(out):
     t.do("example")
     t.do("newlevel", 1); t.do("newlevel", 1)
     t.do("leveldown")
-    t.select("N")
+    t.select("front")
     t.do("pick", "rear"); t.do("bind")
     t.lines()
     t.do("fill", -1, False)
@@ -3433,13 +3433,13 @@ def build_levels(out):
     out.append("# a touch, allowed; a fine step more would pass it, refused")
     t.do("raise", 1, False)
     t.do("raise", 1, True)
-    t.select("O", "N", "E")
-    out.append("# O touching, N and E at the start: O refuses, nobody moves")
+    t.select("O", "front", "right")
+    out.append("# O touching, front and right at the start: O refuses, nobody moves")
     t.do("raise", 1, True)
     t.do("raise", -1, False)
     t.do("levelup")
     t.do("raise", -1, False)
-    t.select("W"); t.do("raise", -1, False)
+    t.select("left"); t.do("raise", -1, False)
     t.do("undo")
     t.end()
 
@@ -3467,7 +3467,7 @@ def build_levels(out):
     t.do("example")
     t.do("removelevel")
     t.do("newlevel", 1); t.do("newlevel", 1)
-    t.select("N"); t.do("pick", "rear"); t.do("bind")
+    t.select("front"); t.do("pick", "rear"); t.do("bind")
     t.do("leveldown")
     t.do("removelevel")
     t.keys()
@@ -3734,7 +3734,7 @@ def build_levels(out):
     t.do("example")
     t.do("newlevel", 1); t.do("newlevel", 1)
     t.select("O"); t.do("raise", 1, False)
-    t.select("N"); t.do("pick", "rear"); t.do("bind")
+    t.select("front"); t.do("pick", "rear"); t.do("bind")
     t.do("savepair", "forest")
     t.do("empty")
     t.do("openpair", "forest.json")
@@ -3769,13 +3769,13 @@ def build_levels(out):
                "mark between the levels it lies between, or past the ends, "
                "greyed, outside")
     t.do("example")
-    w = [("O", 0.5), ("N", 0.25), ("E", 0.25)]
+    w = [("O", 0.5), ("front", 0.25), ("right", 0.25)]
     out.append("# one level: z changes nothing, and there are no dots")
     t.hear(w, 0.0); t.hear(w, 3.0)
     t.keys(aud=True)
     t.do("newlevel", 1); t.do("newlevel", 1)
     t.do("leveldown")
-    t.select("N"); t.do("pick", "rear"); t.do("bind")
+    t.select("front"); t.do("pick", "rear"); t.do("bind")
     t.do("levelup")
     t.select("O"); t.do("raise", -1, False)
     t.do("leveldown")
@@ -3791,7 +3791,7 @@ def build_levels(out):
     t.hear(w, -0.1)
     t.hear(w, 0.3, listening=False)
     out.append("# the selection's part, from every level it is heard on")
-    t.select("N", "O")
+    t.select("front", "O")
     t.hear(w, 0.3)
     t.hear([("A", 0.25), ("B", 0.25), ("C", 0.25), ("D", 0.25)], 0.4,
            top=10.0, bottom=130.0)
@@ -3833,7 +3833,7 @@ def build_levels_b(out):
     t.do("movelevel", 1, -0.1)
     out.append("# its start would pass the ground's, though no node touches")
     t.do("golevel", 0)
-    t.select("O", "N", "E", "S", "W", "A", "B", "C", "D")
+    t.select("O", "front", "right", "rear", "left", "A", "B", "C", "D")
     for _ in range(5):
         t.do("raise", -1, False)
     t.do("movelevel", 1, -0.05)
@@ -3900,38 +3900,38 @@ def build_levels_c(out):
     t.do("match")
     for _ in range(3):
         t.do("raise", 1, False)
-    t.select("N"); t.do("raise", -1, False)
-    out.append("# on the middle level (0.25): O at 0.4, N at 0.2")
-    t.select("N", "O", "E")
+    t.select("front"); t.do("raise", -1, False)
+    out.append("# on the middle level (0.25): O at 0.4, front at 0.2")
+    t.select("front", "O", "right")
     t.keys()
     t.do("match")
     t.do("match")
     t.do("undo")
-    t.select("O", "N", "E")
+    t.select("O", "front", "right")
     t.do("match")
-    t.box("O", "S")
+    t.box("O", "rear")
     t.do("match")
     t.do("flatten")
     t.do("flatten")
-    out.append("# N and E at 0.4 on the middle; the top's N lowered to 0.45, and")
-    out.append("# E raised to 0.45 here: N matched to E touches the top's N --")
+    out.append("# front and right at 0.4 on the middle; the top's front lowered to 0.45, and")
+    out.append("# right raised to 0.45 here: front matched to right touches the top's front --")
     out.append("# allowed since 3B-2d")
     t.do("levelup")
-    t.select("N"); t.do("raise", -1, False)
+    t.select("front"); t.do("raise", -1, False)
     t.do("leveldown")
-    t.select("E"); t.do("raise", 1, False)
-    t.select("E", "N")
+    t.select("right"); t.do("raise", 1, False)
+    t.select("right", "front")
     t.do("match")
-    out.append("# E a step higher, to 0.5, touching the top's E: N matched to it")
-    out.append("# would pass the top's N -- refused, and neither moves")
-    t.select("E"); t.do("raise", 1, False)
-    t.select("E", "N")
+    out.append("# right a step higher, to 0.5, touching the top's right: front matched to it")
+    out.append("# would pass the top's front -- refused, and neither moves")
+    t.select("right"); t.do("raise", 1, False)
+    t.select("right", "front")
     t.do("match")
-    t.select("N")
+    t.select("front")
     t.do("flatten")
-    out.append("# the top's W down to 0.2, the middle's W down to 0.1: back to")
-    out.append("# the middle's start (0.25) would pass the top's W")
-    t.select("W")
+    out.append("# the top's left down to 0.2, the middle's left down to 0.1: back to")
+    out.append("# the middle's start (0.25) would pass the top's left")
+    t.select("left")
     for _ in range(3):
         t.do("raise", -1, False)
     t.do("levelup")
@@ -3947,7 +3947,7 @@ def build_levels_d(out):
     out.append("# ROUND 3A-6d: EACH LEVEL PUTS OUT ITS OWN NUMBERS")
     out.append("#")
     out.append("# With auto-output on, a new level's nodes each get an output of")
-    out.append("# their own -- N-2, E-2 -- on the next free channels; what each")
+    out.append("# their own -- front-2, right-2 -- on the next free channels; what each")
     out.append("# sent to outputs goes to that one, its silence stays. What the")
     out.append("# outputs drive is up to what they are connected to.")
     out.append("#" + "-" * 68)
@@ -4008,14 +4008,14 @@ def build_values(out):
     t.do("pickvalue", -1)
     t.value_line()
     t.do("editvalue", "distance 0 10")
-    t.select("O", "N")
+    t.select("O", "front")
     t.do("stepvalue", 1, False)
     t.do("stepvalue", 1, True)
-    t.select("N")
+    t.select("front")
     t.do("stepvalue", -1, False)
     t.do("editvalue", "far 0 4")
     t.value_line()
-    out.append("# narrowed to 1..2: O at 0.6 and N at 0.5 come up to 1, and so")
+    out.append("# narrowed to 1..2: O at 0.6 and front at 0.5 come up to 1, and so")
     out.append("# does the fallback every other node reads")
     t.do("editvalue", "far 1 2")
     t.do("editvalue", "reverb 0 1")
@@ -4037,22 +4037,22 @@ def build_values(out):
     t.do("example")
     t.do("newvalue", "distance 0 10")
     t.keys()
-    t.select("O", "N", "E")
+    t.select("O", "front", "right")
     t.keys()
     t.do("stepvalue", 1, False)
     t.select("O")
     t.do("stepvalue", 1, True)
-    t.select("O", "N", "E")
-    out.append("# O at 0.6, N and E at 0.5: each to its next multiple of 0.5")
+    t.select("O", "front", "right")
+    out.append("# O at 0.6, front and right at 0.5: each to its next multiple of 0.5")
     t.do("stepvalue", 1, False)
     t.do("stepvalue", -1, False)
     for _ in range(3):
         t.do("stepvalue", -1, False)
-    t.select("W")
+    t.select("left")
     for _ in range(21):
         t.do("stepvalue", 1, False)
-    out.append("# W at the top, O at the bottom: each a fine step its own way")
-    t.select("O", "W")
+    out.append("# left at the top, O at the bottom: each a fine step its own way")
+    t.select("O", "left")
     t.do("stepvalue", -1, True)
     t.do("stepvalue", 1, True)
     t.end()
@@ -4066,14 +4066,14 @@ def build_values(out):
     t.do("newvalue", "bright")
     t.do("newvalue", "far 0 10")
     t.do("pickvalue", -1)
-    t.select("O", "N")
+    t.select("O", "front")
     for _ in range(4):
         t.do("stepvalue", 1, False)
     t.do("newlevel", 1)
     t.select("O")
     for _ in range(10):
         t.do("stepvalue", 1, False)
-    w = [("O", 0.5), ("N", 0.25), ("E", 0.25)]
+    w = [("O", 0.5), ("front", 0.25), ("right", 0.25)]
     t.values_at(w, 0.0)
     t.values_at(w, 0.125)
     t.values_at(w, 0.25)
@@ -4081,7 +4081,7 @@ def build_values(out):
     t.do("savepair", "lit")
     t.do("empty")
     t.do("openpair", "lit.json")
-    t.select("N")
+    t.select("front")
     t.do("remove")
     t.end()
 
@@ -4586,7 +4586,7 @@ def build_cells(out):
     t.hear(w, 0.25)
     t.hear(w, 0.26)
     out.append("# beside O the gap opens: divided as anywhere")
-    t.hear([("O", 0.5), ("E", 0.5)], 0.2)
+    t.hear([("O", 0.5), ("right", 0.5)], 0.2)
     t.end()
 
     t = Script(out, "octahedron",
@@ -4714,6 +4714,23 @@ def build_cells(out):
     t.reach([("C", 1.0)], 0.5)
     t.do("example")
     t.reach([("O", 1.0)], 3.0)
+    t.end()
+
+    out.append("# ROUND 3B-6g: THE EXAMPLE MAP'S BINDINGS DRAW CURVES")
+    t = Script(out, "example_links",
+               "the example map's compass nodes are named front, right, rear "
+               "and left, like its outputs, so every output has an owner: "
+               "with O selected, four lines run from O to them; C draws two, "
+               "B and D one each; a compass node alone draws the line from "
+               "O; nothing selected, nothing drawn")
+    t.do("example")
+    t.clear_sel(); t.lines()                # nothing selected: none
+    t.select("O"); t.lines()                # front, right, rear, left
+    t.select("C"); t.lines()                # left and right
+    t.select("B"); t.lines()                # right
+    t.select("D"); t.lines()                # rear
+    t.select("A"); t.lines()                # bound to nothing: none
+    t.select("front"); t.lines()            # the line in from O
     t.end()
 
 if __name__ == "__main__":

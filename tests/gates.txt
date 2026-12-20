@@ -3621,3 +3621,8 @@ gate: 3B-6c-2b: F drops a cell that will not join, quietly
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
 find: if (!failed.empty()) return refusal(failed, 3.0f);
 replace: if (false) return refusal(failed, 3.0f);
+
+gate: Example map keeps an old compass name, so O shows three lines
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find: manifold_.addNode("front", {0.30f, 0.80f});
+replace: manifold_.addNode("N", {0.30f, 0.80f});

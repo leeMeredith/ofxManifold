@@ -3861,3 +3861,16 @@ crossing (seen: two triangles on a shared diagonal after a shape on level 2).
   for. The side panel keeps its short form. The longer lines are drafted
   from what each key does and reviewed in the chat before commit.
 - **Order now**: 6g, 6h, 6e (`V`), 6a (renaming), 6f (the tutorial).
+
+## 3B-6g done (2026-12-20)
+
+The example map's compass nodes are now named front (was N), right (E), rear
+(S) and left (W), after the outputs they feed, so every output has an owner
+and the bindings draw curves like any map's: O four, C two, B and D one each,
+only while a node at either end is selected; nothing is drawn to faders. The
+derived "sub" still sums front and O. Beyond the rename, ownership changes what
+the example map does (new level copies bind to the real owners' outputs, an
+output now has a place, audition routing, removing a level) -- listed in
+docs/briefs/2026-12-18-3B-6g-build-report.md. New script example_links; one new
+gate. Now 1489 vectors (+1), 680 mutation gates (+1). The ROADMAP editor row
+("81 scripts, 1099 steps") was already behind and is untouched.
