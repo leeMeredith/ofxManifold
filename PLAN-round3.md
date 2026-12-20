@@ -3847,3 +3847,17 @@ noise above `kRingEpsilon`, so neighbours on inexact coordinates read as
 crossing (seen: two triangles on a shared diagonal after a shape on level 2).
 `segmentsCross` and `kRingEpsilon` are unchanged. Now 1488 vectors (+18),
 679 mutation gates (+7).
+
+### 3B-6g decided, and 3B-6h added, 2026-12-18
+
+- **3B-6g, as Lee chose**: nothing is attached to the faders. A curve still
+  means "feeds that node's own output", and still shows only while one of
+  its nodes is selected, on every map. The example map's compass nodes take
+  its outputs' names (N to front, E to right, S to rear, W to left), so its
+  outputs have owners and its bindings draw curves like any map's: O four,
+  C two, B and D one each. O and A B C D keep their names.
+- **3B-6h (new, Lee)**: the full key page (`?`) shows each key's whole
+  text, wrapped, never cut with "...", plus a longer line on what the key is
+  for. The side panel keeps its short form. The longer lines are drafted
+  from what each key does and reviewed in the chat before commit.
+- **Order now**: 6g, 6h, 6e (`V`), 6a (renaming), 6f (the tutorial).
