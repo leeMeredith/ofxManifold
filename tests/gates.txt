@@ -3676,3 +3676,13 @@ gate: Turning the page runs past the last page
 file: ofxManifoldEditor/src/ofxManifoldEditorKeys.cpp
 find:     next = std::min(next, last);
 replace:     (void)last;
+
+gate: The font is loaded at its plain size
+file: ofxManifoldEditor/src/views/ofxManifoldEditorText.cpp
+find:     if (font_.load(OF_TTF_MONO, loaded_ * scale_, true, true, false, 0.3f, 72)) {
+replace:     if (font_.load(OF_TTF_MONO, loaded_, true, true, false, 0.3f, 72)) {
+
+gate: The key page's background lets the panel show through
+file: ofxManifoldEditor/src/views/ofxManifoldEditorKeyPanel.cpp
+find:     ofSetColor(18, 20, 26);   // opaque: nothing of the panel shows through
+replace:     ofSetColor(18, 20, 26, 240);

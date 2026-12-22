@@ -316,7 +316,7 @@ void drawKeySheet(const Scene& s, const KeyContext& keys, std::size_t page) {
     const float w = float(ofGetWidth()), h = float(ofGetHeight());
     ofPushStyle();
     ofFill();
-    ofSetColor(18, 20, 26, 240);
+    ofSetColor(18, 20, 26);   // opaque: nothing of the panel shows through
     ofDrawRectangle(0.0f, 0.0f, w, h);
     const std::vector<KeyGroup> groups = keyMap(keys);
     const KeySheet sheet = layoutKeySheet(groups, w, h, cw, lh);
@@ -336,16 +336,16 @@ void drawKeySheet(const Scene& s, const KeyContext& keys, std::size_t page) {
             break;
         case SheetPart::Action:
             if (!l.keys.empty()) {
-                ofSetColor(lit ? groupColour(grp) : ofColor(82, 88, 100));
+                ofSetColor(lit ? groupColour(grp) : ofColor(140, 146, 160));
                 s.text->draw(l.keys, l.x, l.y);
             }
-            ofSetColor(lit ? ofColor(240, 242, 248) : ofColor(82, 88, 100));
+            ofSetColor(lit ? ofColor(240, 242, 248) : ofColor(140, 146, 160));
             s.text->draw(l.text, l.textX, l.y);
             if (lit) s.text->draw(l.text, l.textX + 0.75f, l.y);   // a hair bolder
             break;
         case SheetPart::Explanation:
             // Quieter than the action.
-            ofSetColor(lit ? ofColor(150, 156, 172) : ofColor(70, 76, 88));
+            ofSetColor(lit ? ofColor(170, 176, 190) : ofColor(125, 131, 145));
             s.text->draw(l.text, l.textX, l.y);
             break;
         case SheetPart::Reason:

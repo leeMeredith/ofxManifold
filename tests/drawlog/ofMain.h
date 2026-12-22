@@ -91,6 +91,7 @@ inline void ofSetColor(float r, float g, float b) { drawlogRecord("color", {r, g
 inline void ofSetColor(float r, float g, float b, float a) { drawlogRecord("color", {r, g, b, a}); }
 inline void ofSetLineWidth(float w) { drawlogRecord("width", {w}); }
 inline void ofBackground(int r, int g, int b) { drawlogRecord("background", {double(r), double(g), double(b)}); }
+inline void ofScale(float x, float y) { drawlogRecord("scale", {x, y}); }
 inline void ofTranslate(float x, float y) { drawlogRecord("translate", {x, y}); }
 inline void ofRotateRad(float a) { drawlogRecord("rotate", {a}); }
 inline void ofDrawRectangle(const ofRectangle& r) { drawlogRecord("rect", {r.x, r.y, r.width, r.height}); }
@@ -142,11 +143,14 @@ inline float ofRadToDeg(float r) { return r * 57.2957795f; }
 // then it loads at any size, measured as Menlo is at 72 dpi (0.602 of the
 // size across, 1.17 down), so the layout at big text sizes can be recorded.
 inline bool& drawlogFonts() { static bool on = false; return on; }
+// The size the last font was asked to load at (tests/drawlog/check_text.cpp).
+inline int& drawlogLastLoad() { static int n = 0; return n; }
 class ofTrueTypeFont {
 public:
     bool load(const std::string&, int size, bool = true, bool = true,
               bool = false, float = 0.3f, int = 0) {
         size_ = drawlogFonts() ? size : 0;
+        drawlogLastLoad() = size;
         return size_ > 0;
     }
     bool isLoaded() const { return size_ > 0; }

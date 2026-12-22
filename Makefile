@@ -165,6 +165,10 @@ drawlog: $(DRAWLOG_SRC) $(DRAWLOG_OSC_SRC) tests/drawlog/ofMain.h
 		-IofxManifoldEditor/src -IofxManifoldEditor/src/views \
 		-Iexample-editor/src -o $(BUILD)/drawlog $(DRAWLOG_SRC)
 	@./$(BUILD)/drawlog > $(BUILD)/drawlog.txt
+	@python3 tests/check_drawlog.py $(BUILD)/drawlog.txt
+	@$(CXX) -std=c++17 -O1 -w -Ilibs -Itests/drawlog -IofxManifoldEditor/src/views -o $(BUILD)/check_text \
+		tests/drawlog/check_text.cpp ofxManifoldEditor/src/views/ofxManifoldEditorText.cpp
+	@./$(BUILD)/check_text
 	@echo "drawlog: $$(grep -c '^==== frame' $(BUILD)/drawlog.txt) frames, $$(wc -l < $(BUILD)/drawlog.txt) drawing calls recorded in $(BUILD)/drawlog.txt"
 	@$(CXX) -std=c++17 -O1 -w -Ilibs -Itests/drawlog -Itests/stub -Isrc \
 		-IofxManifoldEditor/src -IofxManifoldEditor/src/views -IofxManifoldPlayer/src \

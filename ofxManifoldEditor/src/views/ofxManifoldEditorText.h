@@ -35,6 +35,7 @@ private:
     ofTrueTypeFont font_;
     int   size_   = 12;      // what was chosen
     int   loaded_ = 0;       // what is loaded
+    int   scale_  = 1;       // the font is loaded at size_ x scale_, drawn at 1/scale_
     float cw_ = 8.0f;
     float lh_ = 13.0f;
 };

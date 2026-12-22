@@ -161,6 +161,9 @@ def main():
         chosen = [(k, g) for k, g in chosen if k % n == i]
     if only:
         chosen = [(k, g) for k, g in chosen if only.lower() in g["gate"].lower()]
+        if not chosen:
+            print(f"run_gates: no gate matches --only {only!r}", file=sys.stderr)
+            return 1
 
     if listing:
         for k, g in chosen:

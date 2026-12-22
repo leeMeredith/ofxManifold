@@ -41,7 +41,7 @@ inline void ofSetColor(float,float,float){}
 inline void ofSetColor(float,float,float,float){}
 inline void ofSetLineWidth(float){}
 inline void ofBackground(int,int,int){}
-inline void ofTranslate(float,float){}
+inline void ofTranslate(float,float){} inline void ofScale(float,float){}
 inline void ofRotateRad(float){}
 inline void ofDrawRectangle(const ofRectangle&){}
 inline void ofDrawRectangle(float,float,float,float){}

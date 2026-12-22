@@ -3930,3 +3930,8 @@ stops at both ends; ? again still hides every key, any other key or a click
 closes. The side panel, `flowKeys` and the player's page are unchanged.
 tests/check_panel.cpp checks the page at many window and text sizes; 5 new
 mutation gates, 689 in all.
+
+3B-6h2 done: text is whole -- fonts load at size x k (over 20, so GL_LINEAR) and
+draw scaled by 1/k, measures unchanged; the key page's background is opaque and
+its dimmed keys are readable (side panel unchanged); run_gates.py fails when
+--only matches no gate. 2 new mutation gates, 691 in all.
