@@ -3874,3 +3874,20 @@ output now has a place, audition routing, removing a level) -- listed in
 docs/briefs/2026-12-18-3B-6g-build-report.md. New script example_links; one new
 gate. Now 1489 vectors (+1), 680 mutation gates (+1). The ROADMAP editor row
 ("81 scripts, 1099 steps") was already behind and is untouched.
+
+## 3B-6g2 done (2026-12-21)
+
+A new level's copies now mirror the level they were copied from (auto-output
+on). A node's output X-k is made only if some copy on the new level feeds it:
+its own copy sending to its own output, or another copy sending to it (n0 feeds
+n1's output: n1-k is made and n0's copy feeds it). A link to an output no node
+owns (made with o) still goes to the copy's own output, so the copy is never
+silent because of it. A silent node stays silent; weights and silence shares
+are as on the source level. On the example map a new level makes front-2,
+right-2, rear-2, left-2 and no O-2, B-2, C-2, D-2. Removing a level removes the
+outputs its copies own, fed or not (named nm for level 1, nm-<level> for the
+rest), except one a node on another level or an after-fed derived output still
+uses. Auto-output off is as it was. New scripts: levels_mirror_example,
+_hand, _target, _foreign, _room, levels_remove_keeps. Now 1495 vectors (+6),
+684 mutation gates (+4; two reworded or re-anchored, see the report). The
+ROADMAP editor row is now "104 scripts, 1288 steps".

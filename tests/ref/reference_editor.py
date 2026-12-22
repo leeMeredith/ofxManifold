@@ -616,6 +616,13 @@ class Editor:
         return out == nm or re.fullmatch(re.escape(nm) + r"-\d+(_\d+)?",
                                          out) is not None
 
+    @staticmethod
+    def own_level(nm, out):
+        """The 1-based level an own output of node nm is named for."""
+        if out == nm:
+            return 1
+        return int(re.fullmatch(re.escape(nm) + r"-(\d+)(_\d+)?", out).group(1))
+
     def owner(self, out):
         """The node whose own output `out` is: the node of that name, or
         else the node it is named after (P for P-2, P-3_2), or None."""
@@ -1240,11 +1247,32 @@ class Editor:
             # The links between nodes are copied as a pattern (3A-9): a
             # link to node M's own output becomes a link to M's own output on
             # the new level, same weight -- A to B is A to B-2. What a node
-            # sent to any other output goes to its own (3A-6d), and a node
-            # that sent to no output sends to its own.
+            # sent to any other output goes to its own (3A-6d).
+            #
+            # 3B-6g2: the new level MIRRORS the level it was copied from. A
+            # node's output X-k is made only if some copy on the new level
+            # feeds it: its own copy sending to its own output, or another
+            # copy sending to it (n0 feeds n1's output: n1-k is made and n0's
+            # copy feeds it). A link to an output no node owns (made with o)
+            # goes to the copy's own output, as it always did, so that copy
+            # is never left silent by it. A silent node stays silent. No
+            # output is made that nothing feeds.
+            plan, needed = {}, set()
+            for nm in self.names():
+                sends = []
+                for l in level["links"].get(nm, []):
+                    if l[0] != "out":
+                        continue
+                    m = self.owner(l[1])
+                    to = m if m is not None else nm
+                    sends.append((to, l[2]))
+                    needed.add(to)
+                plan[nm] = sends
             made = 0
             own = {}
             for nm in self.names():
+                if nm not in needed:
+                    continue
                 stem = f"{nm}-{at + 1}"
                 on, j = stem, 2
                 while on in self.out_names():
@@ -1255,21 +1283,18 @@ class Editor:
             for nm in self.names():
                 ls = level["links"].get(nm, [])
                 outs = []
-                for l in ls:
-                    if l[0] != "out":
-                        continue
-                    m = self.owner(l[1])
-                    to = own[m] if m is not None else own[nm]
+                for to, w in plan[nm]:
                     for o in outs:
-                        if o[1] == to:
-                            o[2] += l[2]
+                        if o[1] == own[to]:
+                            o[2] += w
                             break
                     else:
-                        outs.append(["out", to, l[2]])
-                if not outs:
-                    outs = [["out", own[nm], 1.0]]
-                level["links"][nm] = ([tuple(o) for o in outs]
-                                      + [l for l in ls if l[0] != "out"])
+                        outs.append(["out", own[to], w])
+                new = [tuple(o) for o in outs] + [l for l in ls if l[0] != "out"]
+                if new:
+                    level["links"][nm] = new
+                else:
+                    level["links"].pop(nm, None)
             msg += (f", with {made} output" + ("" if made == 1 else "s")
                     + " of its own")
         return (1, 0, msg)
@@ -1585,12 +1610,21 @@ class Editor:
         gone = self.cur
         used = {l[1] for ls in self.levels[gone]["links"].values()
                 for l in ls if l[0] == "out"}
+        # 3B-6g2: and the outputs its copies own, fed or not -- named
+        # nm for level 1, nm-<level> for the others
+        for o in self.outputs:
+            m = self.owner(o[0])
+            if m is not None and self.own_level(m, o[0]) == gone + 1:
+                used.add(o[0])
         del self.levels[gone]
         self.cur = max(0, gone - 1)
-        # The outputs only that level used go with it (3A-6d).
+        # The outputs only that level used go with it (3A-6d), unless a node
+        # on another level or an after-fed derived output still uses them.
         og = 0
         for out in [o[0] for o in self.outputs if o[0] in used]:
-            if not self.in_use(out):
+            if not self.in_use(out) and not any(
+                    self.kind(d) == "after" and ">" + out in d[2]
+                    for d in self.derived):
                 self.remove_output(out)
                 og += 1
         return (1, 0, f"removed level {gone + 1}"
@@ -3475,6 +3509,82 @@ def build_levels(out):
     t.do("removelevel")
     t.keys()
     t.do("undo"); t.do("undo")
+    t.end()
+
+    t = Script(out, "levels_mirror_example",
+               "3B-6g2: a new level's copies mirror their level. On the "
+               "example map the compass nodes own front, right, rear and left, "
+               "so a new level makes front-2, right-2, rear-2, left-2 and no "
+               "O-2, B-2, C-2 or D-2; removing the level takes them and "
+               "leaves nothing behind")
+    t.do("example")
+    t.do("newlevel", 1)
+    t.do("removelevel")
+    t.do("newlevel", 0)
+    t.do("removelevel")
+    t.do("newlevel", 1)
+    t.do("undo"); t.do("undo")
+    t.end()
+
+    t = Script(out, "levels_mirror_hand",
+               "3B-6g2: n0 feeds n1's output (and not its own), n1 feeds its "
+               "own, n2 is silent. The new level makes n1-2 only: n0's copy "
+               "feeds it, n1's copy feeds it, n2's copy stays silent. "
+               "Removing the level takes n1-2 and nothing else")
+    t.do("place", (0.2, 0.2)); t.do("place", (0.8, 0.2)); t.do("place", (0.5, 0.8))
+    t.select("n0"); t.do("pick", "n1"); t.do("bind")
+    t.do("pick", "n0"); t.do("bind")
+    t.select("n2"); t.do("pick", "n2"); t.do("bind")
+    t.do("newlevel", 1)
+    t.do("removelevel")
+    t.end()
+
+    t = Script(out, "levels_mirror_target",
+               "3B-6g2: n0 feeds n1's output and n1 feeds nothing. The new "
+               "level still makes n1-2, because n0's copy feeds it; n0-2 is "
+               "not made and n1's copy is silent")
+    t.do("place", (0.2, 0.2)); t.do("place", (0.8, 0.2)); t.do("place", (0.5, 0.8))
+    t.select("n0"); t.do("pick", "n1"); t.do("bind")
+    t.do("pick", "n0"); t.do("bind")
+    t.select("n1"); t.do("pick", "n1"); t.do("bind")
+    t.do("newlevel", 1)
+    t.do("removelevel")
+    t.end()
+
+    t = Script(out, "levels_mirror_foreign",
+               "3B-6g2: n0 feeds only an output no node owns (made with o). "
+               "As before, its copy feeds its own output n0-2 -- never left "
+               "silent -- and the foreign output is not fed on the new level. "
+               "Removing the level takes n0-2")
+    t.do("place", (0.2, 0.2)); t.do("place", (0.8, 0.2))
+    t.do("newoutput")
+    t.select("n0"); t.do("bind")
+    t.do("pick", "n0"); t.do("bind")
+    t.do("newlevel", 1)
+    t.do("removelevel")
+    t.end()
+
+    t = Script(out, "levels_remove_keeps",
+               "3B-6g2: removing a level takes the outputs its copies own, "
+               "fed or not, but keeps one a node on another level feeds (n1-2, "
+               "fed from level 1) and one an after-fed derived output uses "
+               "(n0-2); n2-2, unfed, goes")
+    t.do("place", (0.2, 0.2)); t.do("place", (0.8, 0.2)); t.do("place", (0.5, 0.8))
+    t.do("newlevel", 1)
+    t.select("n2"); t.do("pick", "n2-2"); t.do("bind")
+    t.do("pick", "n0-2"); t.do("derivedafter")
+    t.do("leveldown")
+    t.select("n0"); t.do("pick", "n1-2"); t.do("bind")
+    t.do("levelup")
+    t.do("removelevel")
+    t.end()
+
+    t = Script(out, "levels_mirror_room",
+               "3B-6g2: the room map's levels are as they were: a new level "
+               "on it, and its removal")
+    t.do("room")
+    t.do("newlevel", 1)
+    t.do("removelevel")
     t.end()
 
     t = Script(out, "levels_nodes",

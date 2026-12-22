@@ -1621,13 +1621,13 @@ nl: yes
 
 gate: A new level shares its outputs with auto-output on
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
-find:     if (autoOutput_) {\n        // The links between nodes are copied
-replace:     if (false) {\n        // The links between nodes are copied
+find:     if (autoOutput_) {\n        const NodeID count
+replace:     if (false) {\n        const NodeID count
 nl: yes
 
 gate: A new level's own outputs lose their silence
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
-find:             for (float w : silence) map_.bindSilence(at, id, w);
+find:             for (float w : silence[id]) map_.bindSilence(at, id, w);
 replace:             (void)silence;
 
 gate: A new level's own output names are not kept unique
@@ -1637,14 +1637,14 @@ replace:             for (int j = 2; false; ++j) {
 
 gate: Removing a level keeps the outputs only it used
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
-find:             && !outputInUse(t)) {\n            doomed.push_back(nm);
+find:             && !outputInUse(t) && !feedsDerived(mapping(), t)) {\n            doomed.push_back(nm);
 replace:             && false) {\n            doomed.push_back(nm);
 nl: yes
 
 gate: Removing a level takes outputs other levels still use
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
-find:             && !outputInUse(t)) {\n            doomed.push_back(nm);
-replace:             ) {\n            doomed.push_back(nm);
+find:             && !outputInUse(t) && !feedsDerived(mapping(), t)) {\n            doomed.push_back(nm);
+replace:             && !feedsDerived(mapping(), t)) {\n            doomed.push_back(nm);
 nl: yes
 
 gate: Deleting a node leaves its own outputs on other levels
@@ -1836,13 +1836,13 @@ replace:         if (false) return n;
 
 gate: A new level folds links between nodes into the node's own output
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
-find:                                       ? own[m] : own[id];
-replace:                                       ? own[id] : own[id];
+find:                     const NodeID to = (m != InvalidNode) ? m : id;
+replace:                     const NodeID to = id;
 
-gate: A new level leaves a node with nothing to send to
+gate: A new level leaves a copy silent when it fed an output no node owns
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
-find:             if (sends.empty()) sends.emplace_back(own[id], 1.0f);
-replace:             (void)sends;
+find:                     sends[id].push_back({to, l.weight});
+replace:                     if (m != InvalidNode) sends[id].push_back({to, l.weight});
 
 gate: Rings may pass the centre
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
@@ -3626,3 +3626,26 @@ gate: Example map keeps an old compass name, so O shows three lines
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
 find: manifold_.addNode("front", {0.30f, 0.80f});
 replace: manifold_.addNode("N", {0.30f, 0.80f});
+
+# ---- 3B-6g2: a new level's copies mirror their level ----
+
+gate: A new level gives every copy an output of its own again
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:             if (!needed[id]) continue;
+replace:             (void)needed;
+
+gate: A new level makes an output only for a copy that feeds its own
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:                     needed[to] = 1;
+replace:                     needed[id] = 1;
+
+gate: Removing a level leaves the outputs its copies own
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:             && ownLevel(manifold_.node(owner).name, nm)\n               == static_cast<int>(gone) + 1) {
+replace:             && false) {
+nl: yes
+
+gate: Removing a level takes an output a derived output uses
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:             && !outputInUse(t) && !feedsDerived(mapping(), t)) {
+replace:             && !outputInUse(t)) {

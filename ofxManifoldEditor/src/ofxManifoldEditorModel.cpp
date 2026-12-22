@@ -74,6 +74,26 @@ bool owns(const std::string& nm, const std::string& out) {
     return digits() && i == out.size();
 }
 
+// The 1-based level an own output of node nm is named for: nm alone is
+// level 1, nm-<level> (maybe with _<digits>) is that level. Only for an out
+// that owns(nm, out) says is nm's.
+int ownLevel(const std::string& nm, const std::string& out) {
+    if (out == nm) return 1;
+    return std::atoi(out.c_str() + nm.size() + 1);
+}
+
+// Does an after-fed derived output take target t as a source?
+bool feedsDerived(const Mapping& mp, TargetID t) {
+    for (const Aggregator& ag : mp.aggregators()) {
+        if (ag.feed == Feed::Outputs
+            && std::find(ag.outputs.begin(), ag.outputs.end(), t)
+               != ag.outputs.end()) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // An offset from a level's start, always signed: "+0.05", "-0.1", "+0".
 std::string offset(float d) {
     char b[32];
@@ -1932,20 +1952,44 @@ Result Model::newLevelUnchecked(bool above) {
     std::string msg = "new level " + std::to_string(at + 1) + " of "
                     + std::to_string(n + 1) + ", at " + height(base);
 
-    // Its own outputs (3A-6d): with auto-output on, each node of the new
-    // level is bound to an output of its own, named after it and the level,
-    // on the next free channel. What it sent to outputs goes to that one and
-    // its silence stays, so its fill carries over. With auto-output off the
-    // level shares the outputs it was copied from.
+    // Its own outputs (3A-6d, mirrored in 3B-6g2): with auto-output on, the
+    // new level's copies do what the level they were copied from does. A
+    // node's output X-k on the next free channel is made only if some copy
+    // feeds it: its own copy sending to its own output, or another copy
+    // sending to it (n0 feeds n1's output: n1-k is made and n0's copy feeds
+    // it). The links between nodes are copied as a pattern (3A-9): a link to
+    // node M's own output becomes a link to M's own output on the new level,
+    // same weight -- A to B is A to B-2. A link to an output no node owns (one
+    // made with o) goes to the copy's own output, as it always has, so that
+    // copy is not left silent by it. A silent node stays silent, and its
+    // silence share is kept. No output is made that nothing feeds. With
+    // auto-output off the level shares the outputs it was copied from.
     if (autoOutput_) {
-        // The links between nodes are copied as a pattern (3A-9): a link to
-        // node M's own output becomes a link to M's own output on the new
-        // level, same weight -- A to B is A to B-2. What a node sent to any
-        // other output goes to its own, and a node that sent to no output
-        // sends to its own.
+        const NodeID count = static_cast<NodeID>(manifold_.nodeCount());
+        struct Send { NodeID to; float weight; };
+        std::vector<std::vector<Send>> sends(count);
+        std::vector<std::vector<float>> silence(count);
+        std::vector<char> needed(count, 0);
+        {
+            const Mapping& lv = map_.level(at);
+            for (NodeID id = 0; id < count; ++id) {
+                for (std::size_t i = 0; i < lv.linkCount(id); ++i) {
+                    const Link& l = lv.link(id, i);
+                    if (l.kind != DestKind::Output) {
+                        silence[id].push_back(l.weight);
+                        continue;
+                    }
+                    const NodeID m = ownerOf(lv.targetName(l.id));
+                    const NodeID to = (m != InvalidNode) ? m : id;
+                    sends[id].push_back({to, l.weight});
+                    needed[to] = 1;
+                }
+            }
+        }
         std::size_t made = 0;
-        std::vector<TargetID> own(manifold_.nodeCount(), InvalidTarget);
-        for (NodeID id = 0; id < manifold_.nodeCount(); ++id) {
+        std::vector<TargetID> own(count, InvalidTarget);
+        for (NodeID id = 0; id < count; ++id) {
+            if (!needed[id]) continue;
             const std::string stem = manifold_.node(id).name + "-"
                                    + std::to_string(at + 1);
             std::string on = stem;
@@ -1955,31 +1999,18 @@ Result Model::newLevelUnchecked(bool above) {
             own[id] = map_.addOutput(on, nextFreeChannel());
             if (own[id] != InvalidTarget) ++made;
         }
-        for (NodeID id = 0; id < manifold_.nodeCount(); ++id) {
-            if (own[id] == InvalidTarget) continue;
-            std::vector<std::pair<TargetID, float>> sends;
-            std::vector<float> silence;
-            {
-                const Mapping& lv = map_.level(at);
-                for (std::size_t i = 0; i < lv.linkCount(id); ++i) {
-                    const Link& l = lv.link(id, i);
-                    if (l.kind != DestKind::Output) {
-                        silence.push_back(l.weight);
-                        continue;
-                    }
-                    const NodeID m = ownerOf(lv.targetName(l.id));
-                    const TargetID to = (m != InvalidNode
-                                         && own[m] != InvalidTarget)
-                                      ? own[m] : own[id];
-                    sends.emplace_back(to, l.weight);
-                }
+        for (NodeID id = 0; id < count; ++id) {
+            if (sends[id].empty() && silence[id].empty()) continue;
+            bool whole = true;   // an output that could not be made leaves
+            for (const Send& s : sends[id]) {   // the copied links as they are
+                if (own[s.to] == InvalidTarget) whole = false;
             }
-            if (sends.empty()) sends.emplace_back(own[id], 1.0f);
+            if (!whole) continue;
             map_.clearBindings(at, id);
             // bind adds to a target already bound, so two links that land
             // on one output merge.
-            for (const auto& sw : sends) map_.bind(at, id, sw.first, sw.second);
-            for (float w : silence) map_.bindSilence(at, id, w);
+            for (const Send& s : sends[id]) map_.bind(at, id, own[s.to], s.weight);
+            for (float w : silence[id]) map_.bindSilence(at, id, w);
         }
         msg += ", with " + plural(made, " output", " outputs") + " of its own";
     }
@@ -2289,15 +2320,27 @@ Result Model::removeLevelUnchecked() {
             }
         }
     }
+    // And the outputs its copies own, fed or not (3B-6g2): named for the
+    // node alone on level 1, node-<level> on the others.
+    for (TargetID t = 0; t < mapping().targetCount(); ++t) {
+        const std::string& nm = mapping().targetName(t);
+        const NodeID owner = ownerOf(nm);
+        if (owner != InvalidNode
+            && ownLevel(manifold_.node(owner).name, nm)
+               == static_cast<int>(gone) + 1) {
+            used.push_back(nm);
+        }
+    }
     map_.removeLevel(gone);
     level_ = gone > 0 ? gone - 1 : 0;
 
-    // The outputs only that level used go with it (3A-6d), in output order.
+    // They go with it (3A-6d), in output order, unless a node on another
+    // level or an after-fed derived output still uses them.
     std::vector<std::string> doomed;
     for (TargetID t = 0; t < mapping().targetCount(); ++t) {
         const std::string& nm = mapping().targetName(t);
         if (std::find(used.begin(), used.end(), nm) != used.end()
-            && !outputInUse(t)) {
+            && !outputInUse(t) && !feedsDerived(mapping(), t)) {
             doomed.push_back(nm);
         }
     }
