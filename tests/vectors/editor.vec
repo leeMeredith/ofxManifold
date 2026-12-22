@@ -4995,6 +4995,495 @@ STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 | L n0>n0:1 n1>n1:
 ENDEDIT
 
 #--------------------------------------------------------------------
+# ROUND 3B-6i-1: EACH OUTPUT RECORDS ITS OWNER
+#
+# OWNERS lists each output as output>node@level (level from 1),
+# output>- for none, output>node@- for a node with no level.
+# The reference keeps its own record, changed by its own
+# operations; only a map just opened, and the outputs a rig
+# adds, are worked out from names and bindings.
+#--------------------------------------------------------------------
+# 3B-6i-1: each built-in map: outputs named for a node belong to it, on the level the names say
+EDIT owners_builtin_maps ANALYTIC
+GRID FREE
+DO example
+EXPECT 1 0 ""
+STATE N O@0.3,0.5 front@0.3,0.8 right@0.5,0.5 rear@0.3,0.2 left@0.1,0.5 A@0.65,0.35 B@0.9,0.35 C@0.9,0.65 D@0.65,0.65 | R O,front,right O,right,rear O,rear,left O,left,front A,B,C,D | O front:0:1 left:1:1 right:2:1 rear:3:1 | L O>front:1 O>left:1 O>right:1 O>rear:1 front>front:1 right>right:1 rear>rear:1 left>left:1 B>right:1 B>~:1 C>left:1 C>right:1 D>rear:1 D>~:0.333333 | D sub:4:front,O | C front | S front | A 1
+OWNERS EXPECT front>front@1 left>left@1 right>right@1 rear>rear@1
+DO room
+EXPECT 1 0 ""
+STATE N FL@0.2,0.8 FR@0.8,0.8 RL@0.2,0.2 RR@0.8,0.2 | R RL,RR,FR,FL | O FL:0:1 FR:1:1 RL:2:1 RR:3:1 FL-2:4:1 FR-2:5:1 RL-2:6:1 RR-2:7:1 FL-3:8:1 FR-3:9:1 RL-3:10:1 RR-3:11:1 | L FL>FL:1 FR>FR:1 RL>RL:1 RR>RR:1 | D  | C FL | S FL | A 1 | V 0 | Z0 0 K FL>FL:1 FR>FR:1 RL>RL:1 RR>RR:1 | Z1 0.25 K FL>FL-2:1 FR>FR-2:1 RL>RL-2:1 RR>RR-2:1 | Z2 0.5 K FL>FL-3:1 FR>FR-3:1 RL>RL-3:1 RR>RR-3:1
+OWNERS EXPECT FL>FL@1 FR>FR@1 RL>RL@1 RR>RR@1 FL-2>FL@2 FR-2>FR@2 RL-2>RL@2 RR-2>RR@2 FL-3>FL@3 FR-3>FR@3 RL-3>RL@3 RR-3>RR@3
+DO octahedron
+EXPECT 1 0 ""
+STATE N N@0.5,0.8 E@0.8,0.5 S@0.5,0.2 W@0.2,0.5 C@0.5,0.5 | R C,N,E C,E,S C,S,W C,W,N | O N:0:1 E:1:1 S:2:1 W:3:1 C:4:1 N-2:5:1 E-2:6:1 S-2:7:1 W-2:8:1 C-2:9:1 | L N>N:1 E>E:1 S>S:1 W>W:1 C>C:1 | D  | C N | S N | A 1 | V 0 | Z0 -0.5 N=0 E=0 S=0 W=0 K N>N:1 E>E:1 S>S:1 W>W:1 C>C:1 | Z1 0.5 N=0 E=0 S=0 W=0 K N>N-2:1 E>E-2:1 S>S-2:1 W>W-2:1 C>C-2:1
+OWNERS EXPECT N>N@1 E>E@1 S>S@1 W>W@1 C>C@1 N-2>N@2 E-2>E@2 S-2>S@2 W-2>W@2 C-2>C@2
+ENDEDIT
+
+# 3B-6i-1: a placed node's own outputs belong to it, one per level; with auto-output off a node has none; an output made with o belongs to no node
+EDIT owners_placing ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+OWNERS EXPECT n0>n0@1 n1>n1@1
+DO newlevel 1
+EXPECT 1 0 "new level 2 of 2, at 0.25, with 2 outputs of its own"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 | L n0>n0-2:1 n1>n1-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1
+DO place 0.5 0.8
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 n2:4:1 n2-2:5:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+OWNERS EXPECT n0>n0@1 n1>n1@1 n0-2>n0@2 n1-2>n1@2 n2>n2@1 n2-2>n2@2
+DO auto
+EXPECT 0 0 "auto-output off: new nodes start unbound"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 n2:4:1 n2-2:5:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 | D  | C n0 | S n0 | A 0 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+DO place 0.5 0.5
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 n3@0.5,0.5 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 n2:4:1 n2-2:5:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 | D  | C n0 | S n0 | A 0 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+OWNERS EXPECT n0>n0@1 n1>n1@1 n0-2>n0@2 n1-2>n1@2 n2>n2@1 n2-2>n2@2
+DO auto
+EXPECT 0 0 "auto-output on: each new node gets its own output"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 n3@0.5,0.5 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 n2:4:1 n2-2:5:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+DO newoutput
+EXPECT 1 0 "new output out6 on channel 6 -- select nodes and press b"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 n3@0.5,0.5 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 n2:4:1 n2-2:5:1 out6:6:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 | D  | C out6 | S out6 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+OWNERS EXPECT n0>n0@1 n1>n1@1 n0-2>n0@2 n1-2>n1@2 n2>n2@1 n2-2>n2@2 out6>-
+DO undo
+EXPECT 1 0 "undid new output"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 n3@0.5,0.5 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 n2:4:1 n2-2:5:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+OWNERS EXPECT n0>n0@1 n1>n1@1 n0-2>n0@2 n1-2>n1@2 n2>n2@1 n2-2>n2@2
+ENDEDIT
+
+# 3B-6i-1: a ring laid out on two levels: every node's outputs belong to it on each level
+EDIT owners_layout ANALYTIC
+GRID POLAR 0.5 0.5 0.1 8 0
+DO newlevel 1
+EXPECT 1 0 "new level 2 of 2, at 0.25, with 0 outputs of its own"
+STATE N  | R  | O  | L  | D  | C - | S - | A 1 | V 1 | Z0 0 K | Z1 0.25 K
+DO layout 0.5 0.82 1 0
+EXPECT 1 0 "ring of 8 nodes"
+STATE N n0@0.5,0.8 n1@0.712132,0.712132 n2@0.8,0.5 n3@0.712132,0.287868 n4@0.5,0.2 n5@0.287868,0.287868 n6@0.2,0.5 n7@0.287868,0.712132 | R n0,n1,n2,n3,n4,n5,n6,n7 | O n0:0:1 n1:1:1 n2:2:1 n3:3:1 n4:4:1 n5:5:1 n6:6:1 n7:7:1 n0-2:8:1 n1-2:9:1 n2-2:10:1 n3-2:11:1 n4-2:12:1 n5-2:13:1 n6-2:14:1 n7-2:15:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 n3>n3:1 n4>n4:1 n5>n5:1 n6>n6:1 n7>n7:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 n3>n3-2:1 n4>n4-2:1 n5>n5-2:1 n6>n6-2:1 n7>n7-2:1
+OWNERS EXPECT n0>n0@1 n1>n1@1 n2>n2@1 n3>n3@1 n4>n4@1 n5>n5@1 n6>n6@1 n7>n7@1 n0-2>n0@2 n1-2>n1@2 n2-2>n2@2 n3-2>n3@2 n4-2>n4@2 n5-2>n5@2 n6-2>n6@2 n7-2>n7@2
+ENDEDIT
+
+# 3B-6i-1: a level above, then one BELOW it: n0-2 moves to level 3 and the new level's output is n0-2_2, on level 2; then each level removed, and undone
+EDIT owners_levels_above_and_below ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO newlevel 1
+EXPECT 1 0 "new level 2 of 2, at 0.25, with 2 outputs of its own"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 | L n0>n0-2:1 n1>n1-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1
+OWNERS EXPECT n0>n0@1 n1>n1@1 n0-2>n0@2 n1-2>n1@2
+DO newlevel 0
+EXPECT 1 0 "new level 2 of 3, at 0.125, with 2 outputs of its own"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 n0-2_2:4:1 n1-2_2:5:1 | L n0>n0-2_2:1 n1>n1-2_2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 | Z1 0.125 K n0>n0-2_2:1 n1>n1-2_2:1 | Z2 0.25 K n0>n0-2:1 n1>n1-2:1
+OWNERS EXPECT n0>n0@1 n1>n1@1 n0-2>n0@3 n1-2>n1@3 n0-2_2>n0@2 n1-2_2>n1@2
+# the new level 2 goes: its outputs go, n0-2 comes down to 2
+DO removelevel
+EXPECT 1 0 "removed level 2 and 2 outputs; now on level 1 of 2"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1 | V 0 | Z0 0 K n0>n0:1 n1>n1:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1
+OWNERS EXPECT n0>n0@1 n1>n1@1 n0-2>n0@2 n1-2>n1@2
+DO undo
+EXPECT 1 0 "undid remove level"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 n0-2_2:4:1 n1-2_2:5:1 | L n0>n0-2_2:1 n1>n1-2_2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 | Z1 0.125 K n0>n0-2_2:1 n1>n1-2_2:1 | Z2 0.25 K n0>n0-2:1 n1>n1-2:1
+OWNERS EXPECT n0>n0@1 n1>n1@1 n0-2>n0@3 n1-2>n1@3 n0-2_2>n0@2 n1-2_2>n1@2
+DO golevel 2
+EXPECT 0 0 "level 3 of 3, at 0.25"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 n0-2_2:4:1 n1-2_2:5:1 | L n0>n0-2:1 n1>n1-2:1 | D  | C n0 | S n0 | A 1 | V 2 | Z0 0 K n0>n0:1 n1>n1:1 | Z1 0.125 K n0>n0-2_2:1 n1>n1-2_2:1 | Z2 0.25 K n0>n0-2:1 n1>n1-2:1
+# level 3 goes, its nodes silent: n0-2 and n1-2 are named for
+# level 2 but are level 3's, fed or not, and go with it
+SEL only n0
+SEL toggle n1
+DO silence
+EXPECT 1 0 "2 nodes now silent -- c gives back its own output"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 n0-2_2:4:1 n1-2_2:5:1 | L  | D  | C n0 | S n0 | A 1 | V 2 | Z0 0 K n0>n0:1 n1>n1:1 | Z1 0.125 K n0>n0-2_2:1 n1>n1-2_2:1 | Z2 0.25 K
+DO removelevel
+EXPECT 1 0 "removed level 3 and 2 outputs; now on level 2 of 2"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2_2:4:1 n1-2_2:5:1 | L n0>n0-2_2:1 n1>n1-2_2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 | Z1 0.125 K n0>n0-2_2:1 n1>n1-2_2:1
+OWNERS EXPECT n0>n0@1 n1>n1@1 n0-2_2>n0@2 n1-2_2>n1@2
+DO undo
+EXPECT 1 0 "undid remove level"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 n0-2_2:4:1 n1-2_2:5:1 | L  | D  | C n0 | S n0 | A 1 | V 2 | Z0 0 K n0>n0:1 n1>n1:1 | Z1 0.125 K n0>n0-2_2:1 n1>n1-2_2:1 | Z2 0.25 K
+DO redo
+EXPECT 1 0 "redid remove level"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2_2:4:1 n1-2_2:5:1 | L n0>n0-2_2:1 n1>n1-2_2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 | Z1 0.125 K n0>n0-2_2:1 n1>n1-2_2:1
+OWNERS EXPECT n0>n0@1 n1>n1@1 n0-2_2>n0@2 n1-2_2>n1@2
+ENDEDIT
+
+# 3B-6i-1: a level BELOW level 1: the plain names n0 and n1 now belong to level 2, and the new level's are n0-1, n1-1
+EDIT owners_level_below_first ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO newlevel 0
+EXPECT 1 0 "new level 1 of 2, at -0.25, with 2 outputs of its own"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-1:2:1 n1-1:3:1 | L n0>n0-1:1 n1>n1-1:1 | D  | C n0 | S n0 | A 1 | V 0 | Z0 -0.25 K n0>n0-1:1 n1>n1-1:1 | Z1 0 K n0>n0:1 n1>n1:1
+OWNERS EXPECT n0>n0@2 n1>n1@2 n0-1>n0@1 n1-1>n1@1
+DO removelevel
+EXPECT 1 0 "removed level 1 and 2 outputs; now on level 1 of 1"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+OWNERS EXPECT n0>n0@1 n1>n1@1
+ENDEDIT
+
+# 3B-6i-1: a level removed whose output another node still feeds: the output stays, with its node and no level
+EDIT owners_level_removed_output_kept ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO newlevel 1
+EXPECT 1 0 "new level 2 of 2, at 0.25, with 2 outputs of its own"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 | L n0>n0-2:1 n1>n1-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1
+# n1 feeds n0's output on level 2 too
+SEL only n1
+DO pick n0-2
+EXPECT 0 0 "current output: n0-2"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 | L n0>n0-2:1 n1>n1-2:1 | D  | C n0-2 | S n0-2 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1
+DO bind
+EXPECT 1 0 "bound 1 to n0-2"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 | L n0>n0-2:1 n1>n1-2:1 n1>n0-2:1 | D  | C n0-2 | S n0-2 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n1>n0-2:1
+DO leveldown
+EXPECT 0 0 "level 1 of 2, at 0"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 | L n0>n0:1 n1>n1:1 | D  | C n0-2 | S n0-2 | A 1 | V 0 | Z0 0 K n0>n0:1 n1>n1:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n1>n0-2:1
+SEL only n1
+DO pick n0-2
+EXPECT 0 0 "current output: n0-2"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 | L n0>n0:1 n1>n1:1 | D  | C n0-2 | S n0-2 | A 1 | V 0 | Z0 0 K n0>n0:1 n1>n1:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n1>n0-2:1
+DO bind
+EXPECT 1 0 "bound 1 to n0-2"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 | L n0>n0:1 n1>n1:1 n1>n0-2:1 | D  | C n0-2 | S n0-2 | A 1 | V 0 | Z0 0 K n0>n0:1 n1>n1:1 n1>n0-2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n1>n0-2:1
+OWNERS EXPECT n0>n0@1 n1>n1@1 n0-2>n0@2 n1-2>n1@2
+DO levelup
+EXPECT 0 0 "level 2 of 2, at 0.25"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 | L n0>n0-2:1 n1>n1-2:1 n1>n0-2:1 | D  | C n0-2 | S n0-2 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n1>n0-2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n1>n0-2:1
+DO removelevel
+EXPECT 1 0 "removed level 2 and 1 output; now on level 1 of 1"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 | L n0>n0:1 n1>n1:1 n1>n0-2:1 | D  | C n0-2 | S n0-2 | A 1
+OWNERS EXPECT n0>n0@1 n1>n1@1 n0-2>n0@-
+# and a new level above takes the name n0-2_2: n0-2 has none
+DO newlevel 1
+EXPECT 1 0 "new level 2 of 2, at 0.25, with 2 outputs of its own"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n0-2_2:3:1 n1-2:4:1 | L n0>n0-2_2:1 n1>n1-2:1 n1>n0-2_2:1 | D  | C n0-2 | S n0-2 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n1>n0-2:1 | Z1 0.25 K n0>n0-2_2:1 n1>n1-2:1 n1>n0-2_2:1
+OWNERS EXPECT n0>n0@1 n1>n1@1 n0-2>n0@- n0-2_2>n0@2 n1-2>n1@2
+ENDEDIT
+
+# 3B-6i-1: a node deleted whose output another node feeds: the output stays and belongs to nobody; the nodes after it keep their outputs when the ids move
+EDIT owners_delete_node ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO place 0.5 0.8
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+SEL only n0
+DO pick n1
+EXPECT 0 0 "current output: n1"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n1 | S n1 | A 1
+DO bind
+EXPECT 1 0 "bound 1 to n1"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n0>n1:1 n1>n1:1 n2>n2:1 | D  | C n1 | S n1 | A 1
+SEL only n1
+DO remove
+EXPECT 1 0 "removed 1 node"
+STATE N n0@0.2,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n0>n1:1 n2>n2:1 | D  | C n1 | S n1 | A 1
+SEL clear
+OWNERS EXPECT n0>n0@1 n1>- n2>n2@1
+SEL only n2
+DO remove
+EXPECT 1 0 "removed 1 node, and 1 output"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n0>n1:1 | D  | C n1 | S n1 | A 1
+SEL clear
+OWNERS EXPECT n0>n0@1 n1>-
+DO undo
+EXPECT 1 0 "undid delete"
+STATE N n0@0.2,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n0>n1:1 n2>n2:1 | D  | C n1 | S n1 | A 1
+OWNERS EXPECT n0>n0@1 n1>- n2>n2@1
+ENDEDIT
+
+# 3B-6i-1: c on a node whose own output is gone makes one, and it belongs to the node on that level
+EDIT owners_clear_makes_own ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO pick n0
+EXPECT 0 0 "current output: n0"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO removeoutput
+EXPECT 1 1 "removed output n0 -- 1 node no longer reach it"
+STATE N n0@0.2,0.2 | R  | O  | L  | D  | C - | S - | A 1
+OWNERS EXPECT 
+SEL only n0
+DO clear
+EXPECT 1 0 "n0 back to its own output, 1 output made"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C - | S - | A 1
+OWNERS EXPECT n0>n0@1
+DO newlevel 1
+EXPECT 1 0 "new level 2 of 2, at 0.25, with 1 output of its own"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 | L n0>n0-2:1 | D  | C - | S - | A 1 | V 1 | Z0 0 K n0>n0:1 | Z1 0.25 K n0>n0-2:1
+DO pick n0-2
+EXPECT 0 0 "current output: n0-2"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 | L n0>n0-2:1 | D  | C n0-2 | S n0-2 | A 1 | V 1 | Z0 0 K n0>n0:1 | Z1 0.25 K n0>n0-2:1
+DO removeoutput
+EXPECT 1 1 "removed output n0-2 -- 1 node no longer reach it"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L  | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 | Z1 0.25 K
+DO clear
+EXPECT 1 0 "n0 back to its own output, 1 output made"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 | L n0>n0-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 | Z1 0.25 K n0>n0-2:1
+OWNERS EXPECT n0>n0@1 n0-2>n0@2
+ENDEDIT
+
+# 3B-6i-1: a rig that adds outputs and brings the order of its own: the outputs the map had keep their owner, the added ones are worked out from their names
+EDIT owners_rig_adds_and_reorders ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO place 0.5 0.8
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+DO newoutput
+EXPECT 1 0 "new output out3 on channel 3 -- select nodes and press b"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 out3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C out3 | S out3 | A 1
+DO newlevel 1
+EXPECT 1 0 "new level 2 of 2, at 0.25, with 3 outputs of its own"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 out3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 | D  | C out3 | S out3 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+DO saverig owned
+EXPECT 0 0 "saved rig owned-rig.json"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 out3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 | D  | C out3 | S out3 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+DO pick n0
+EXPECT 0 0 "current output: n0"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 out3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+DO removeoutput
+EXPECT 1 1 "removed output n0 -- 1 node no longer reach it"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n1:1:1 n2:2:1 out3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 | D  | C n1 | S n1 | A 1 | V 1 | Z0 0 K n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+DO pick n1-2
+EXPECT 0 0 "current output: n1-2"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n1:1:1 n2:2:1 out3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 | D  | C n1-2 | S n1-2 | A 1 | V 1 | Z0 0 K n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+DO removeoutput
+EXPECT 1 1 "removed output n1-2 -- 1 node no longer reach it"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n1:1:1 n2:2:1 out3:3:1 n0-2:4:1 n2-2:6:1 | L n0>n0-2:1 n2>n2-2:1 | D  | C n1 | S n1 | A 1 | V 1 | Z0 0 K n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n2>n2-2:1
+OWNERS EXPECT n1>n1@1 n2>n2@1 out3>- n0-2>n0@2 n2-2>n2@2
+DO userig owned
+EXPECT 1 0 "using rig owned: 7 outputs"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 out3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 | L n0>n0-2:1 n2>n2-2:1 | D  | C n1 | S n1 | A 1 | V 1 | Z0 0 K n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n2>n2-2:1
+OWNERS EXPECT n0>n0@1 n1>n1@1 n2>n2@1 out3>- n0-2>n0@2 n1-2>n1@2 n2-2>n2@2
+DO undo
+EXPECT 1 0 "undid use rig"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n1:1:1 n2:2:1 out3:3:1 n0-2:4:1 n2-2:6:1 | L n0>n0-2:1 n2>n2-2:1 | D  | C n1 | S n1 | A 1 | V 1 | Z0 0 K n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n2>n2-2:1
+OWNERS EXPECT n1>n1@1 n2>n2@1 out3>- n0-2>n0@2 n2-2>n2@2
+DO redo
+EXPECT 1 0 "redid use rig"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 out3:3:1 n0-2:4:1 n1-2:5:1 n2-2:6:1 | L n0>n0-2:1 n2>n2-2:1 | D  | C n1 | S n1 | A 1 | V 1 | Z0 0 K n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n2>n2-2:1
+OWNERS EXPECT n0>n0@1 n1>n1@1 n2>n2@1 out3>- n0-2>n0@2 n1-2>n1@2 n2-2>n2@2
+ENDEDIT
+
+# 3B-6i-1: an output made with o is unowned, and stays so through a rig even though a node of that name fits it (the map file has a node called out1)
+EDIT owners_o_output_stays_unowned_through_rig ANALYTIC
+GRID FREE
+DO fixture map3_owner_names owner_names
+EXPECT 0 0 ""
+STATE N  | R  | O  | L  | D  | C - | S - | A 1
+DO openpair owner_names
+EXPECT 1 0 "opened owner_names: 3 nodes, 1 region, 0 outputs (no outputs file)"
+STATE N out1@0.2,0.2 p@0.8,0.2 q@0.5,0.8 | R out1,p,q | O  | L  | D  | C - | S - | A 1
+DO place 0.9 0.9
+EXPECT 1 0 ""
+STATE N out1@0.2,0.2 p@0.8,0.2 q@0.5,0.8 n3@0.9,0.9 | R out1,p,q | O n3:0:1 | L n3>n3:1 | D  | C n3 | S n3 | A 1
+DO newoutput
+EXPECT 1 0 "new output out1 on channel 1 -- select nodes and press b"
+STATE N out1@0.2,0.2 p@0.8,0.2 q@0.5,0.8 n3@0.9,0.9 | R out1,p,q | O n3:0:1 out1:1:1 | L n3>n3:1 | D  | C out1 | S out1 | A 1
+OWNERS EXPECT n3>n3@1 out1>-
+DO saverig names
+EXPECT 0 0 "saved rig names-rig.json"
+STATE N out1@0.2,0.2 p@0.8,0.2 q@0.5,0.8 n3@0.9,0.9 | R out1,p,q | O n3:0:1 out1:1:1 | L n3>n3:1 | D  | C out1 | S out1 | A 1
+DO pick n3
+EXPECT 0 0 "current output: n3"
+STATE N out1@0.2,0.2 p@0.8,0.2 q@0.5,0.8 n3@0.9,0.9 | R out1,p,q | O n3:0:1 out1:1:1 | L n3>n3:1 | D  | C n3 | S n3 | A 1
+DO removeoutput
+EXPECT 1 1 "removed output n3 -- 1 node no longer reach it"
+STATE N out1@0.2,0.2 p@0.8,0.2 q@0.5,0.8 n3@0.9,0.9 | R out1,p,q | O out1:1:1 | L  | D  | C out1 | S out1 | A 1
+OWNERS EXPECT out1>-
+DO userig names
+EXPECT 1 0 "using rig names: 2 outputs"
+STATE N out1@0.2,0.2 p@0.8,0.2 q@0.5,0.8 n3@0.9,0.9 | R out1,p,q | O n3:0:1 out1:1:1 | L  | D  | C out1 | S out1 | A 1
+OWNERS EXPECT n3>n3@1 out1>-
+# deleting the node called out1 leaves the output called out1:
+# it never belonged to that node
+SEL only out1
+DO remove
+EXPECT 1 0 "removed 1 node, and 1 region that used them"
+STATE N p@0.8,0.2 q@0.5,0.8 n3@0.9,0.9 | R  | O n3:0:1 out1:1:1 | L  | D  | C out1 | S out1 | A 1
+SEL clear
+OWNERS EXPECT n3>n3@1 out1>-
+ENDEDIT
+
+# 3B-6i-1: a map saved after a level went in BELOW and opened again: its names say level 1 for n0 and 2 for n0-2, but it is fed on 2 and 3, so the record says that
+EDIT owners_file_with_stale_level_numbers ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO newlevel 1
+EXPECT 1 0 "new level 2 of 2, at 0.25, with 1 output of its own"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 | L n0>n0-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 | Z1 0.25 K n0>n0-2:1
+DO golevel 0
+EXPECT 0 0 "level 1 of 2, at 0"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1 | V 0 | Z0 0 K n0>n0:1 | Z1 0.25 K n0>n0-2:1
+DO newlevel 0
+EXPECT 1 0 "new level 1 of 3, at -0.25, with 1 output of its own"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 n0-1:2:1 | L n0>n0-1:1 | D  | C n0 | S n0 | A 1 | V 0 | Z0 -0.25 K n0>n0-1:1 | Z1 0 K n0>n0:1 | Z2 0.25 K n0>n0-2:1
+OWNERS EXPECT n0>n0@2 n0-2>n0@3 n0-1>n0@1
+DO savepair stale
+EXPECT 0 0 "saved stale.json and stale-outputs.json"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 n0-1:2:1 | L n0>n0-1:1 | D  | C n0 | S n0 | A 1 | V 0 | Z0 -0.25 K n0>n0-1:1 | Z1 0 K n0>n0:1 | Z2 0.25 K n0>n0-2:1
+DO empty
+EXPECT 1 0 ""
+STATE N  | R  | O  | L  | D  | C - | S - | A 1
+DO openpair stale
+EXPECT 1 0 "opened stale: 1 node, 0 regions, 3 outputs, 3 levels"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 n0-1:2:1 | L n0>n0-1:1 | D  | C n0 | S n0 | A 1 | V 0 | Z0 -0.25 K n0>n0-1:1 | Z1 0 K n0>n0:1 | Z2 0.25 K n0>n0-2:1
+OWNERS EXPECT n0>n0@2 n0-2>n0@3 n0-1>n0@1
+ENDEDIT
+
+# 3B-6i-1: the same with a level in the middle: n0-2 is fed on level 3 and n0-2_2 on level 2, as the names n0-2 and n0-2_2 cannot say
+EDIT owners_stale_names_second_insertion ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO newlevel 1
+EXPECT 1 0 "new level 2 of 2, at 0.25, with 2 outputs of its own"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 | L n0>n0-2:1 n1>n1-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1
+DO newlevel 0
+EXPECT 1 0 "new level 2 of 3, at 0.125, with 2 outputs of its own"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 n0-2_2:4:1 n1-2_2:5:1 | L n0>n0-2_2:1 n1>n1-2_2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 | Z1 0.125 K n0>n0-2_2:1 n1>n1-2_2:1 | Z2 0.25 K n0>n0-2:1 n1>n1-2:1
+DO savepair middle
+EXPECT 0 0 "saved middle.json and middle-outputs.json"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 n0-2_2:4:1 n1-2_2:5:1 | L n0>n0-2_2:1 n1>n1-2_2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 | Z1 0.125 K n0>n0-2_2:1 n1>n1-2_2:1 | Z2 0.25 K n0>n0-2:1 n1>n1-2:1
+DO empty
+EXPECT 1 0 ""
+STATE N  | R  | O  | L  | D  | C - | S - | A 1
+DO openpair middle
+EXPECT 1 0 "opened middle: 2 nodes, 0 regions, 6 outputs, 3 levels"
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 n0-2:2:1 n1-2:3:1 n0-2_2:4:1 n1-2_2:5:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1 | V 0 | Z0 0 K n0>n0:1 n1>n1:1 | Z1 0.125 K n0>n0-2_2:1 n1>n1-2_2:1 | Z2 0.25 K n0>n0-2:1 n1>n1-2:1
+OWNERS EXPECT n0>n0@1 n1>n1@1 n0-2>n0@3 n1-2>n1@3 n0-2_2>n0@2 n1-2_2>n1@2
+ENDEDIT
+
+# 3B-6i-1: n0 silenced on level 1 and bound by hand to its own plain output on level 2 only: the name is not out of date (nothing on level 1 is a different output of its own), so n0 stays with level 1 when the map is opened
+EDIT owners_silent_on_level_one_bound_on_two ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO newlevel 1
+EXPECT 1 0 "new level 2 of 2, at 0.25, with 1 output of its own"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 | L n0>n0-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 | Z1 0.25 K n0>n0-2:1
+SEL only n0
+DO pick n0
+EXPECT 0 0 "current output: n0"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 | L n0>n0-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 | Z1 0.25 K n0>n0-2:1
+DO bind
+EXPECT 1 0 "bound 1 to n0"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 | L n0>n0-2:1 n0>n0:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 | Z1 0.25 K n0>n0-2:1 n0>n0:1
+DO leveldown
+EXPECT 0 0 "level 1 of 2, at 0"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1 | V 0 | Z0 0 K n0>n0:1 | Z1 0.25 K n0>n0-2:1 n0>n0:1
+DO silence
+EXPECT 1 0 "n0 now silent -- c gives back its own output"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 | L  | D  | C n0 | S n0 | A 1 | V 0 | Z0 0 K | Z1 0.25 K n0>n0-2:1 n0>n0:1
+OWNERS EXPECT n0>n0@1 n0-2>n0@2
+DO savepair quiet
+EXPECT 0 0 "saved quiet.json and quiet-outputs.json"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 | L  | D  | C n0 | S n0 | A 1 | V 0 | Z0 0 K | Z1 0.25 K n0>n0-2:1 n0>n0:1
+DO empty
+EXPECT 1 0 ""
+STATE N  | R  | O  | L  | D  | C - | S - | A 1
+DO openpair quiet
+EXPECT 1 0 "opened quiet: 1 node, 0 regions, 2 outputs, 2 levels"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 | L  | D  | C n0 | S n0 | A 1 | V 0 | Z0 0 K | Z1 0.25 K n0>n0-2:1 n0>n0:1
+OWNERS EXPECT n0>n0@1 n0-2>n0@2
+ENDEDIT
+
+# 3B-6i-1: two outputs the same node's on the same level (a file's names allow it): the one it feeds there is its own; if it feeds neither, the lower-numbered. c shows which
+EDIT owners_same_node_and_level ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO newlevel 1
+EXPECT 1 0 "new level 2 of 2, at 0.25, with 1 output of its own"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 | L n0>n0-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 | Z1 0.25 K n0>n0-2:1
+DO golevel 0
+EXPECT 0 0 "level 1 of 2, at 0"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1 | V 0 | Z0 0 K n0>n0:1 | Z1 0.25 K n0>n0-2:1
+DO newlevel 0
+EXPECT 1 0 "new level 1 of 3, at -0.25, with 1 output of its own"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 n0-1:2:1 | L n0>n0-1:1 | D  | C n0 | S n0 | A 1 | V 0 | Z0 -0.25 K n0>n0-1:1 | Z1 0 K n0>n0:1 | Z2 0.25 K n0>n0-2:1
+DO golevel 1
+EXPECT 0 0 "level 2 of 3, at 0"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 n0-1:2:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 -0.25 K n0>n0-1:1 | Z1 0 K n0>n0:1 | Z2 0.25 K n0>n0-2:1
+SEL only n0
+DO silence
+EXPECT 1 0 "n0 now silent -- c gives back its own output"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 n0-1:2:1 | L  | D  | C n0 | S n0 | A 1 | V 1 | Z0 -0.25 K n0>n0-1:1 | Z1 0 K | Z2 0.25 K n0>n0-2:1
+DO golevel 2
+EXPECT 0 0 "level 3 of 3, at 0.25"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 n0-1:2:1 | L n0>n0-2:1 | D  | C n0 | S n0 | A 1 | V 2 | Z0 -0.25 K n0>n0-1:1 | Z1 0 K | Z2 0.25 K n0>n0-2:1
+DO silence
+EXPECT 1 0 "n0 now silent -- c gives back its own output"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 n0-1:2:1 | L  | D  | C n0 | S n0 | A 1 | V 2 | Z0 -0.25 K n0>n0-1:1 | Z1 0 K | Z2 0.25 K
+DO savepair twins
+EXPECT 0 0 "saved twins.json and twins-outputs.json"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 n0-1:2:1 | L  | D  | C n0 | S n0 | A 1 | V 2 | Z0 -0.25 K n0>n0-1:1 | Z1 0 K | Z2 0.25 K
+DO empty
+EXPECT 1 0 ""
+STATE N  | R  | O  | L  | D  | C - | S - | A 1
+DO openpair twins
+EXPECT 1 0 "opened twins: 1 node, 0 regions, 3 outputs, 3 levels"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 n0-1:2:1 | L n0>n0-1:1 | D  | C n0 | S n0 | A 1 | V 0 | Z0 -0.25 K n0>n0-1:1 | Z1 0 K | Z2 0.25 K
+OWNERS EXPECT n0>n0@1 n0-2>n0@2 n0-1>n0@1
+SEL only n0
+DO clear
+EXPECT 1 0 "n0 back to its own output"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 n0-1:2:1 | L n0>n0-1:1 | D  | C n0 | S n0 | A 1 | V 0 | Z0 -0.25 K n0>n0-1:1 | Z1 0 K | Z2 0.25 K
+DO undo
+EXPECT 1 0 "undid back to own output"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 n0-1:2:1 | L n0>n0-1:1 | D  | C n0 | S n0 | A 1 | V 0 | Z0 -0.25 K n0>n0-1:1 | Z1 0 K | Z2 0.25 K
+DO silence
+EXPECT 1 0 "n0 now silent -- c gives back its own output"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 n0-1:2:1 | L  | D  | C n0 | S n0 | A 1 | V 0 | Z0 -0.25 K | Z1 0 K | Z2 0.25 K
+DO clear
+EXPECT 1 0 "n0 back to its own output"
+STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 n0-1:2:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1 | V 0 | Z0 -0.25 K n0>n0:1 | Z1 0 K | Z2 0.25 K
+ENDEDIT
+
+#--------------------------------------------------------------------
 # ROUND 3A-11: L LAYS OUT THE NODES ONLY, F JOINS THE GRID'S CELLS,
 # THE NODES IN LINE, SHIFT-TAB
 #--------------------------------------------------------------------

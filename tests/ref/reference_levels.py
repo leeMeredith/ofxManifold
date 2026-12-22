@@ -1578,6 +1578,10 @@ class Map3:
         self.vals = [{}]               # per level: {(value, node): x}
         self.places = [{}]             # per level: {node: (dx, dy)} (3B-5c)
         self.plan = None               # (nodes, regions), once shaped
+        # 3B-6i-1: who owns each output, BY NAME: {output: (node, level)},
+        # either None. Changed by this class's own operations, never worked
+        # out from names; an output with no entry belongs to none.
+        self.owners = {}
 
     def shape(self):
         """The map as a Shaped: its stack, and each node where it is."""
@@ -1632,6 +1636,9 @@ class Map3:
                                                           else frm]))
             self.vals.insert(at, dict(self.vals[frm]))
             self.places.insert(at, dict(self.places[frm]))
+            self.owners = {o: (nd, lv + 1 if lv is not None and lv >= at
+                               else lv)
+                           for o, (nd, lv) in self.owners.items()}
             return str(at)
         elif v == "PLACE":
             # 3B-5c: PLACE k i=dx,dy/i=dx,dy -- nodes of a level off their
@@ -1716,9 +1723,14 @@ class Map3:
             return "OK" if ok else "REFUSED"
         elif v == "SETV":
             self.vals[int(w[1])][(w[3], int(w[2]))] = float(w[4])
+        elif v == "OWNER":
+            # OWNER output node level: node and level are numbers, or - for none
+            self.owners[w[1]] = (None if w[2] == "-" else int(w[2]),
+                                 None if w[3] == "-" else int(w[3]))
         elif v == "REMOVEOUT":
             for m in self.maps:
                 m.remove_output(w[1])
+            self.owners.pop(w[1], None)
         elif v == "TRIM":
             for m in self.maps:
                 for o in m.outputs:
@@ -1730,6 +1742,11 @@ class Map3:
             del self.maps[int(w[1])]
             del self.vals[int(w[1])]
             del self.places[int(w[1])]
+            gone = int(w[1])
+            self.owners = {o: (nd, None if lv == gone
+                               else lv - 1 if lv is not None and lv > gone
+                               else lv)
+                           for o, (nd, lv) in self.owners.items()}
             return "OK"
         elif v == "USERIG":
             # The rig is another map's room, as rigOf() makes it: outputs,
@@ -1749,9 +1766,15 @@ class Map3:
             if bad:
                 return "REFUSED:" + ",".join(sorted(bad))
             self.maps = moved
+            have = {o[0] for o in self.maps[0].outputs}
+            self.owners = {o: v for o, v in self.owners.items() if o in have}
             return "OK"
         elif v == "REMAP":
             table = [int(x) for x in w[1].split(",")]
+            self.owners = {o: ((None, None) if nd is not None
+                               and table[nd] < 0 else
+                               (table[nd] if nd is not None else None, lv))
+                           for o, (nd, lv) in self.owners.items()}
             self.stack.remap(table)
             self.maps = [m.remap(table) for m in self.maps]
             self.vals = [{(nm, table[nd]): x for (nm, nd), x in lv.items()
@@ -1897,6 +1920,50 @@ def build_map3d(out, sq, tris):
             ["node 1 removed from the floor plan: on every level its",
              "bindings and values go, and those of nodes 2 and 3 follow them",
              "to their new ids"])
+
+    # Round 3B-6i-1: which node, and which level, each output belongs to,
+    # through every operation that has to keep it in step.
+    def owners_rec(name, ops, note):
+        m = map_rec(name, ops, note)
+        txt = []
+        for o in m.maps[0].outputs:
+            nd, lv = m.owners.get(o[0], (None, None))
+            if nd is None:
+                txt.append(f"{o[0]}>-")
+            else:
+                txt.append(f"{o[0]}>{nd}@{'-' if lv is None else lv}")
+        out.append(f"OWNERS3 {name}_owners ANALYTIC {name} EXPECT "
+                   + " ".join(txt))
+
+    own = ["OUT a 1 1", "OUT b 2 1", "OUT c 3 1", "OUT d 4 1",
+           "OWNER a 0 0", "OWNER b 1 0", "OWNER c 2 0"]
+    owners_rec("own_made", own,
+               ["outputs a, b, c belong to nodes 0, 1, 2 on level 0; d, "
+                "made with no owner, belongs to none"])
+    owners_rec("own_up", own + ["COPY 0 0.5 =1", "OUT e 5 1", "OWNER e 0 1"],
+               ["a level copied ABOVE: what was owned on level 0 stays"])
+    own_down = own + ["COPY 0 0.5", "OWNER b 1 1", "COPY 0 -0.5"]
+    owners_rec("own_down", own_down,
+               ["a level copied BELOW everything: the owners on levels 0 and",
+                "1 are now on 1 and 2"])
+    owners_rec("own_down_removed", own_down + ["REMOVELEVEL 1"],
+               ["then level 1 removed: a and c lose their level and keep",
+                "their node; b, on level 2, comes down to level 1"])
+    owners_rec("own_sound_doors",
+               own + ["SCOPY 0 0.5", "SCOPY 0 -0.5", "OWNER d 3 2",
+                      "SREMOVELEVEL 0", "SMOVE 1 0.1"],
+               ["the same through Map3D's sound doors: a level in below, the lowest",
+                "removed, and a level moved (no owner changes by a move)"])
+    owners_rec("own_output_removed", own + ["REMOVEOUT b"],
+               ["b removed: a, c and d keep their owners at their new places"])
+    owners_rec("own_nodes_removed", own + ["REMAP 0,-1,1,2"],
+               ["node 1 removed from the floor plan: b, its output, belongs "
+                "to none; c's node is now 1"])
+    owners_rec("own_on_rig",
+               ["OUT L 1 1", "OUT R 2 0.5", "OUT Top 3 1", "OWNER L 0 0",
+                "OWNER R 1 0", "OWNER Top 2 0", "USERIG wider"],
+               ["the rig reorders the outputs and adds Floor: L, R and Top "
+                "keep their owners, carried by name; Floor has none"])
 
     def w3_rec(kind, name, cls, mname, w3, extra=""):
         m = maps[mname]

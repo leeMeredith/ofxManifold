@@ -25,6 +25,7 @@
 
 #include <glm/vec3.hpp>
 
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -334,18 +335,22 @@ public:
     // nodes, if any copy would pass a level next to it.
     Result newLevel(bool above);
 
-    // The node whose own output this is: the node of that name, else the
-    // node it is named after (P for P-2, P-3_2), else InvalidNode. Link lines
-    // land on it, and a new level redirects links to it (3A-9).
-    NodeID ownerOf(const std::string& output) const;
+    // The node whose own output this is, as RECORDED (3B-6i-1), else
+    // InvalidNode: an output made with o, or one whose node was deleted, has
+    // none. Link lines land on it, and a new level redirects links to it
+    // (3A-9). Names are not read here; see deriveOwners.
+    NodeID ownerOf(TargetID output) const;
+
+    // The level it is that node's own output on, as recorded, else none.
+    std::optional<LevelID> ownerLevel(TargetID output) const;
 
     // Round 3B-2b. Each output's place, by TargetID: which levels feed it,
     // and where its owner node is. The shape message carries it.
     std::vector<OutputPlace> outputPlaces() const;
 
-    // The node's own output on the current level: of the outputs it feeds
-    // here, the first that is its own (ownerOf) -- FL-2 for FL on level 2 --
-    // else InvalidTarget. Its name on the map is drawn in that colour.
+    // The node's own output on the current level -- FL-2 for FL on level 2:
+    // the one recorded for that node and level (ownOutputOn), if it feeds it
+    // here; else InvalidTarget. Its name on the map is drawn in that colour.
     TargetID ownOutput(NodeID node) const;
 
     // How the node is named on the map and in the point's readout: by its own
@@ -430,6 +435,15 @@ public:
     void refreshTopology() { topology_ = manifold_.validate(); }
 
 private:
+    // Work out, from names, who owns each of these outputs and on what level
+    // (the only place that does): used when a map is opened, for the built-in
+    // maps, and for outputs a rig adds. Never for one already recorded.
+    void deriveOwners(const std::vector<TargetID>& which);
+
+    // A node's own output on a level: the one recorded; if several, the one
+    // it feeds there; if still not one, the lowest output number.
+    TargetID ownOutputOn(NodeID node, LevelID level) const;
+
     void afterOutputRemoved(TargetID t);
     void settleCurrentOutput();
     void selectOnlyOutput(TargetID t);

@@ -1394,8 +1394,8 @@ replace:     lv.silence = mapping.silenceShare(evaluation.weights);
 
 gate: A rig moves the first level only
 file: src/mapping/ofxManifoldMap3D.h
-find:         routing_ = std::move(moved);\n        return true;
-replace:         routing_[0] = std::move(moved[0]);\n        return true;
+find:         routing_ = std::move(moved);\n        owners_ = std::move(carried);
+replace:         routing_[0] = std::move(moved[0]);\n        owners_ = std::move(carried);
 nl: yes
 
 gate: A version 1 output is made on the first level only
@@ -1410,8 +1410,8 @@ replace:             } else if (false) {
 
 gate: Placing a node binds its output on the current level only
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
-find:             map_.bind(k, id, t);\n            if (first == InvalidTarget) first = t;
-replace:             map_.bind(level_, id, t);\n            if (first == InvalidTarget) first = t;
+find:             map_.bind(k, id, t);\n            map_.setOwner(t, id, k);
+replace:             map_.bind(level_, id, t);\n            map_.setOwner(t, id, k);
 nl: yes
 
 gate: Deleting a node takes an output another level still feeds
@@ -1826,13 +1826,13 @@ replace:     case '\x02':                                    return "layout";
 
 gate: A curve looks for a node named after the output
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
-find:             const NodeID to = model.ownerOf(mp.targetName(l.id));
+find:             const NodeID to = model.ownerOf(l.id);
 replace:             const NodeID to = m.findNode(mp.targetName(l.id));
 
 gate: An output is owned only by a node of its exact name
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
-find:         if (owns(manifold_.node(n).name, output)) return n;
-replace:         if (false) return n;
+find:             if (owns(manifold_.node(n).name, nm)) node = n;
+replace:             if (false) node = n;
 
 gate: A new level folds links between nodes into the node's own output
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
@@ -2694,13 +2694,14 @@ replace:         p.position = map_.nodePlace(manifold_, level_, o); (void)k;
 
 gate: A node's own output is any it feeds
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
-find:         if (l.kind == DestKind::Output && ownerOf(m.targetName(l.id)) == node) {
-replace:         if (l.kind == DestKind::Output) {
+find:     return own != InvalidTarget && feeds(node, own) ? own : InvalidTarget;
+replace:     if (own == InvalidTarget) {\n        const Mapping& m = mapping();\n        for (std::size_t i = 0; i < m.linkCount(node); ++i) {\n            if (m.link(node, i).kind == DestKind::Output) return m.link(node, i).id;\n        }\n    }\n    return own != InvalidTarget && feeds(node, own) ? own : InvalidTarget;
+nl: yes
 
 gate: A node's own output read on the floor, whatever the level
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
-find: TargetID Model::ownOutput(NodeID node) const {\n    const Mapping& m = mapping();
-replace: TargetID Model::ownOutput(NodeID node) const {\n    const Mapping& m = map_.level(0);
+find:     const TargetID own = ownOutputOn(node, level_);
+replace:     const TargetID own = ownOutputOn(node, 0);
 nl: yes
 
 # ---- round 3B-2e: labels by level, the level reached ----
@@ -3641,8 +3642,8 @@ replace:                     needed[id] = 1;
 
 gate: Removing a level leaves the outputs its copies own
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
-find:             && ownLevel(manifold_.node(owner).name, nm)\n               == static_cast<int>(gone) + 1) {
-replace:             && false) {
+find:         if (ownerLevel(t) == std::optional<LevelID>(gone)) {
+replace:         if (false) {
 nl: yes
 
 gate: Removing a level takes an output a derived output uses
@@ -3718,3 +3719,81 @@ gate: The faders always follow listening point 1
 file: ofxManifoldEditor/src/ofxManifoldEditorListening.cpp
 find:     return l.point[l.chosen];
 replace:     return l.point[0];
+
+
+# ---- 3B-6i-1: each output records its owner ----
+
+gate: Owners not moved up when a level goes in below
+file: src/mapping/ofxManifoldMap3D.h
+find:             if (o.level && *o.level >= at) ++*o.level;
+replace:             (void)at; (void)o;
+
+gate: Owners not remapped after nodes are removed
+file: src/mapping/ofxManifoldMap3D.h
+find:                 o.node = table[*o.node];
+replace:                 o.node = *o.node;
+
+gate: An owner that was removed keeps its node
+file: src/mapping/ofxManifoldMap3D.h
+find:                 o = OutputOwner{};
+replace:                 (void)o;
+
+gate: Owners not shifted after an output is removed
+file: src/mapping/ofxManifoldMap3D.h
+find:             owners_.erase(owners_.begin() + static_cast<std::ptrdiff_t>(id));
+replace:             (void)id;
+
+gate: Owners lost when using a rig
+file: src/mapping/ofxManifoldMap3D.h
+find:             if (was != InvalidTarget) carried[t] = owner(was);
+replace:             if (was != InvalidTarget) carried[t] = OutputOwner{};
+
+gate: A removed level's outputs keep its level
+file: src/mapping/ofxManifoldMap3D.h
+find:             if (*o.level == k) o.level.reset();
+replace:             if (*o.level == k) { (void)o; }
+
+gate: Owners not moved down when a level is removed
+file: src/mapping/ofxManifoldMap3D.h
+find:             else if (*o.level > k) --*o.level;
+replace:             else if (*o.level > k) (void)o;
+
+gate: The level taken from the name when the bindings say otherwise
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:             if (fed.size() == 1 && fed[0] != *level) {
+replace:             if (false && fed.size() == 1 && fed[0] != *level) {
+
+gate: Remove level reads the names again
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:         if (ownerLevel(t) == std::optional<LevelID>(gone)) {
+replace:         if (ownerOf(t) != InvalidNode && ownLevel(manifold_.node(ownerOf(t)).name, mapping().targetName(t)) == static_cast<int>(gone) + 1) {
+
+gate: A rig works out every output's owner again
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     deriveOwners(added);
+replace:     added.clear(); for (TargetID t = 0; t < mapping().targetCount(); ++t) added.push_back(t); deriveOwners(added);
+
+gate: Two own outputs on one level: the lowest, not the one it feeds
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:             if (l.kind == DestKind::Output && l.id == t) return t;
+replace:             if (false) return t;
+
+gate: A node placed gets outputs that belong to nobody
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:             map_.setOwner(t, id, k);
+replace:             (void)k;
+
+gate: An output c makes belongs to nobody
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:             map_.setOwner(own, id, level_);
+replace:             (void)own;
+
+gate: An output a new level makes belongs to nobody
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:                 map_.setOwner(own[id], id, at);
+replace:                 (void)at;
+
+gate: Deleting a node finds its outputs by name
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:             if (ownerOf(t) == id) owned.back().push_back(mapping().targetName(t));
+replace:             if (owns(manifold_.node(id).name, mapping().targetName(t))) owned.back().push_back(mapping().targetName(t));

@@ -779,6 +779,27 @@ int main(int argc, char** argv) {
                 }
             }
 
+        } else if (kind == "OWNERS") {
+            // Round 3B-6i-1: each output's recorded owner, output>node@level
+            // (level from 1), "-" for none, "@-" for a node with no level.
+            std::string kw, want, tok;
+            in >> kw;
+            while (in >> tok) want += (want.empty() ? "" : " ") + tok;
+            std::string got;
+            const Mapping& mp = md.mapping();
+            for (TargetID t = 0; t < mp.targetCount(); ++t) {
+                got += (got.empty() ? "" : " ") + mp.targetName(t) + ">";
+                const NodeID n = md.ownerOf(t);
+                if (n == InvalidNode) { got += "-"; continue; }
+                const auto lv = md.ownerLevel(t);
+                got += md.manifold().node(n).name + "@"
+                     + (lv ? std::to_string(*lv + 1) : std::string("-"));
+            }
+            if (ok && !sameState(want, got)) {
+                ok = false;
+                why << kind << " after step " << step << ":\n      want "
+                    << want << "\n      got  " << got;
+            }
         } else if (kind == "PLACES" || kind == "OWN" || kind == "LABELS") {
             // Round 3B-2b: each output's place (the shape message), and each
             // node's own output on the current level (its name's colour).

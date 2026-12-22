@@ -600,6 +600,13 @@ int main(int argc, char** argv) {
                 } else if (v == "SETV") {
                     m.setValue(std::stoul(w[1]), std::stoul(w[2]),
                                m.findValue(w[3]), std::stof(w[4]));
+                } else if (v == "OWNER") {
+                    // OWNER output node level: numbers, or - for none
+                    m.setOwner(target(w[1]),
+                               w[2] == "-" ? std::optional<NodeID>()
+                                   : std::optional<NodeID>(std::stoul(w[2])),
+                               w[3] == "-" ? std::optional<LevelID>()
+                                   : std::optional<LevelID>(std::stoul(w[3])));
                 } else if (v == "REMOVEOUT") {
                     m.removeOutput(target(w[1]));
                 } else if (v == "TRIM") {
@@ -1093,6 +1100,25 @@ int main(int argc, char** argv) {
                     ok = false; d << "level " << k << ": " << lv.height(k, n);
                 }
             }
+            record(cls, name, ok, d.str());
+
+        } else if (kind == "OWNERS3") {
+            // Round 3B-6i-1: each output's recorded owner, output>node@level,
+            // - for none, @- for a node with no level.
+            std::string mn; in >> mn;
+            expectKeyword(in, "EXPECT");
+            std::string tok, want, got;
+            while (in >> tok) want += (want.empty() ? "" : " ") + tok;
+            const Map3D& m = maps3[mn];
+            for (TargetID t = 0; t < m.level(0).targetCount(); ++t) {
+                got += (got.empty() ? "" : " ") + m.level(0).targetName(t) + ">";
+                const OutputOwner o = m.owner(t);
+                if (!o.node) { got += "-"; continue; }
+                got += std::to_string(*o.node) + "@"
+                     + (o.level ? std::to_string(*o.level) : std::string("-"));
+            }
+            const bool ok = got == want;
+            if (!ok) d << "want " << want << "  got " << got;
             record(cls, name, ok, d.str());
 
         } else if (kind == "REMAP3") {

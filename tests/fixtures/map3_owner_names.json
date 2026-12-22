@@ -1,0 +1,45 @@
+{
+  "version": 3,
+  "space": "normalized",
+  "nodes": [
+    {
+      "id": "out1",
+      "position": [
+        0.2,
+        0.2
+      ],
+      "weight": 1
+    },
+    {
+      "id": "p",
+      "position": [
+        0.8,
+        0.2
+      ],
+      "weight": 1
+    },
+    {
+      "id": "q",
+      "position": [
+        0.5,
+        0.8
+      ],
+      "weight": 1
+    }
+  ],
+  "regions": [
+    [
+      "out1",
+      "p",
+      "q"
+    ]
+  ],
+  "values": [],
+  "levels": [
+    {
+      "base": 0,
+      "heights": [],
+      "values": []
+    }
+  ]
+}

@@ -3968,3 +3968,19 @@ added" above. Lee agreed to both parts.
   (n3-2 to drum-2); one named by hand stays.
 - **A level inserted below** does not rename outputs: a receiver may be
   listening for the name. The recorded level is the true one.
+
+### 3B-6i-1 done, 2026-12-22
+
+Each output records its owner in memory (Map3D: a node and a level, either may
+be none), kept in step through add/remove output, remove nodes, copy level in
+(above or below), remove level, and rig use (carried by name). Names are read
+in ONE place, Model::deriveOwners, for a map just opened, the built-in maps,
+and outputs a rig adds; a recorded owner, none included, is never overwritten.
+Level rule: the level the name says wins, unless the node feeds the output on
+exactly one other level and feeds a different own output on the named one;
+if the named level does not exist, the one level it is fed on, else none. Two
+outputs of one node and level: the one it feeds there, else the lowest number
+(Model::ownOutputOn, used by labels and c). No file format changed.
+moveLevel cannot re-order levels, so owners need no permuting there. 15 new
+mutation gates, 712 in all; 7 gate anchors updated. Report:
+docs/briefs/2026-12-22-3B-6i-1-build-report.md.

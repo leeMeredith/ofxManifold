@@ -32,6 +32,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -45,6 +46,16 @@ struct ValueDef {
     float       fallback = 0.0f;   // a node's value until it is given one
     float       lo       = 0.0f;
     float       hi       = 1.0f;
+};
+
+// Which node, and which level, an output belongs to (3B-6i-1): the node whose
+// own output it is, and the level it is that node's own output ON. Either may
+// be none: an output made by hand belongs to no node, and one whose level was
+// removed keeps its node with no level. A RECORD, kept in step by Map3D with
+// every operation below; names are not read to work it out here.
+struct OutputOwner {
+    std::optional<NodeID>  node;
+    std::optional<LevelID> level;
 };
 
 class Map3D {
@@ -74,6 +85,16 @@ public:
         return values_[k][v][n];
     }
 
+    // The owner of output t: none and none for a target that is not there.
+    OutputOwner owner(TargetID t) const {
+        return t < owners_.size() ? owners_[t] : OutputOwner{};
+    }
+    // Record that output t belongs to node n on level k (either may be none).
+    // Ignored for a target that is not there.
+    void setOwner(TargetID t, std::optional<NodeID> n, std::optional<LevelID> k) {
+        if (t < owners_.size()) owners_[t] = OutputOwner{n, k};
+    }
+
     // ---- the geometry, kept in step ----------------------------------------
 
     // Copy level `from` to a new starting height: heights and bends (as
@@ -89,6 +110,7 @@ public:
         routing_.insert(routing_.begin() + static_cast<std::ptrdiff_t>(at),
                         bindings);
         values_.insert(values_.begin() + static_cast<std::ptrdiff_t>(at), vals);
+        levelsInsertedAt(at);
         return at;
     }
 
@@ -96,6 +118,7 @@ public:
         if (!levels_.removeLevel(k)) return false;
         routing_.erase(routing_.begin() + static_cast<std::ptrdiff_t>(k));
         values_.erase(values_.begin() + static_cast<std::ptrdiff_t>(k));
+        levelRemoved(k);
         return true;
     }
 
@@ -160,6 +183,7 @@ public:
         const auto where = static_cast<std::ptrdiff_t>(at);
         routing_.insert(std::next(routing_.begin(), where), bindings);
         values_.insert(std::next(values_.begin(), where), vals);
+        levelsInsertedAt(at);
         return at;
     }
 
@@ -172,6 +196,7 @@ public:
         const auto where = static_cast<std::ptrdiff_t>(k);
         routing_.erase(std::next(routing_.begin(), where));
         values_.erase(std::next(values_.begin(), where));
+        levelRemoved(k);
         return true;
     }
 
@@ -216,6 +241,15 @@ public:
     // every level's values follow, with Manifold2D::removeNodes()'s table.
     void remapNodes(const std::vector<NodeID>& table) {
         levels_.remapNodes(table);
+        // An owner that was removed owns nothing now: node and level both.
+        for (OutputOwner& o : owners_) {
+            if (!o.node) continue;
+            if (*o.node >= table.size() || table[*o.node] == InvalidNode) {
+                o = OutputOwner{};
+            } else {
+                o.node = table[*o.node];
+            }
+        }
         for (Mapping& m : routing_) m.remapNodes(table);
         for (auto& lv : values_) {
             for (std::size_t v = 0; v < lv.size(); ++v) {
@@ -259,6 +293,7 @@ public:
         routing_ = std::move(routing);
         defs_.clear();
         values_.assign(routing_.size(), {});
+        owners_.assign(routing_[0].targetCount(), OutputOwner{});   // not in a file
         return true;
     }
 
@@ -267,12 +302,16 @@ public:
     TargetID addOutput(const std::string& name, int channel, float trim = 1.0f) {
         TargetID id = InvalidTarget;
         for (Mapping& m : routing_) id = m.addOutput(name, channel, trim);
+        owners_.resize(routing_[0].targetCount());   // the new one belongs to none
         return id;
     }
 
     bool removeOutput(TargetID id) {
         bool ok = true;
         for (Mapping& m : routing_) ok = m.removeOutput(id) && ok;
+        if (ok && id < owners_.size()) {
+            owners_.erase(owners_.begin() + static_cast<std::ptrdiff_t>(id));
+        }
         return ok;
     }
 
@@ -309,7 +348,8 @@ public:
 
     // Move a whole level, its start and every node on it (Levels::moveLevel).
     // Bindings and values are untouched: they belong to the level, not to a
-    // height.
+    // height. Nor are the owners: a move never changes the order of levels
+    // (Levels::moveLevel refuses to pass a neighbour), so no level id changes.
     bool moveLevel(LevelID k, float dz, std::size_t nodeCount,
                    std::vector<NodeID>* blocked = nullptr) {
         return levels_.moveLevel(k, dz, nodeCount, blocked);
@@ -338,7 +378,15 @@ public:
             if (refused) *refused = bad;
             return false;
         }
+        // Outputs the rig has that the map had keep their owner, by name;
+        // ones it adds belong to none until the editor says (Model::useRig).
+        std::vector<OutputOwner> carried(moved[0].targetCount());
+        for (TargetID t = 0; t < carried.size(); ++t) {
+            const TargetID was = routing_[0].findTarget(moved[0].targetName(t));
+            if (was != InvalidTarget) carried[t] = owner(was);
+        }
         routing_ = std::move(moved);
+        owners_ = std::move(carried);
         return true;
     }
 
@@ -503,11 +551,28 @@ public:
     }
 
 private:
+    // A level was put in at `at`: every level from there up moves up one.
+    void levelsInsertedAt(LevelID at) {
+        for (OutputOwner& o : owners_) {
+            if (o.level && *o.level >= at) ++*o.level;
+        }
+    }
+    // Level k was taken out: what it owned keeps its node and has no level;
+    // levels above it move down one.
+    void levelRemoved(LevelID k) {
+        for (OutputOwner& o : owners_) {
+            if (!o.level) continue;
+            if (*o.level == k) o.level.reset();
+            else if (*o.level > k) --*o.level;
+        }
+    }
+
     Levels               levels_;
     std::vector<Mapping> routing_;                  // one per level
     std::vector<ValueDef> defs_;
     // values_[level][value][node]; past the end, the value's fallback
     std::vector<std::vector<std::vector<float>>> values_;
+    std::vector<OutputOwner> owners_;               // one per output (3B-6i-1)
 };
 
 } // namespace ofxManifold

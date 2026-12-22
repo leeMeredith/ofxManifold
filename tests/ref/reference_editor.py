@@ -212,6 +212,12 @@ class Editor:
         self.nodes = []          # [name, (x, y)] in id order
         self.regions = []        # [tuple of names] in id order, ring order
         self.outputs = []        # [name, channel, trim] in id order
+        # 3B-6i-1: who each output belongs to, BY OUTPUT NAME: {name: (node
+        # name or None, level index or None)}. Kept by the operations below,
+        # as the C++ Map3D keeps its record -- not worked out from names
+        # afterwards; only derive_owner (a map opened, a rig's new outputs)
+        # reads names. An output with no entry belongs to none (made with o).
+        self.rec = {}
         # Levels (round 3A-6), bottom first. Each has its starting height,
         # the heights of its bent nodes BY NAME (absolute, and only where they
         # differ from the base), and its own bindings. `links` is the current
@@ -347,6 +353,7 @@ class Editor:
 
     def remove_output(self, name):
         self.outputs = [o for o in self.outputs if o[0] != name]
+        self.rec.pop(name, None)
         # an after-fed derived output loses the source, and stays (3A-1)
         self.derived = [[d[0], d[1], [x for x in d[2] if x != ">" + name]]
                         + d[3:] for d in self.derived]
@@ -598,6 +605,7 @@ class Editor:
                 if on in self.out_names():
                     continue
                 self.outputs.append([on, self.next_channel(), 1.0])
+                self.rec[on] = (nm, k)
                 self.cur = k
                 self.bind_one(nm, on)
                 made = made or on
@@ -625,15 +633,54 @@ class Editor:
         return int(re.fullmatch(re.escape(nm) + r"-(\d+)(_\d+)?", out).group(1))
 
     def owner(self, out):
-        """The node whose own output `out` is: the node of that name, or
-        else the node it is named after (P for P-2, P-3_2), or None."""
+        """The node whose own output `out` is, as recorded (3B-6i-1), or
+        None."""
+        return self.rec.get(out, (None, None))[0]
+
+    def owner_level(self, out):
+        """The level (0-based) it is that node's own output on, or None."""
+        return self.rec.get(out, (None, None))[1]
+
+    def own_output_on(self, nm, k):
+        """The ONE choice of node nm's own output on level k: the outputs
+        recorded as its there; if several, the one it feeds there; if still
+        not one, the lowest output number (the first, in output order)."""
+        mine = [o[0] for o in self.outputs
+                if self.rec.get(o[0], (None, None)) == (nm, k)]
+        if not mine:
+            return None
+        fed = {l[1] for l in self.levels[k]["links"].get(nm, [])
+               if l[0] == "out"}
+        for o in mine:
+            if o in fed:
+                return o
+        return mine[0]
+
+    def derive_owner(self, out):
+        """From names and bindings: a map just opened, an output a rig adds.
+        Node: the node of that name, else the first it is named after. Level:
+        the one the name says, if it exists -- unless the node feeds the
+        output on exactly one OTHER level and, on the level the name says,
+        feeds a different output of its own: then the name is out of date and
+        the level it is fed on wins. If the name's level does not exist, the
+        one level it is fed on, if exactly one, else none."""
         names = self.names()
-        if out in names:
-            return out
-        for nm in names:
-            if self.owns(nm, out):
-                return nm
-        return None
+        node = out if out in names else next(
+            (n for n in names if self.owns(n, out)), None)
+        if node is None:
+            return (None, None)
+        fed = [k for k, lv in enumerate(self.levels)
+               if any(l[0] == "out" and l[1] == out
+                      for l in lv["links"].get(node, []))]
+        say = self.own_level(node, out) - 1
+        if 0 <= say < len(self.levels):
+            level = say
+            if len(fed) == 1 and fed[0] != say and any(
+                    l[0] == "out" and l[1] != out and self.owns(node, l[1])
+                    for l in self.levels[say]["links"].get(node, [])):
+                level = fed[0]
+            return (node, level)
+        return (node, fed[0] if len(fed) == 1 else None)
 
     # ---- the grid's whole cells (3A-11) ----
 
@@ -849,6 +896,11 @@ class Editor:
         if not sel:
             return (0, 0, "")
         gone = set(sel)
+        # their own outputs, by the record, before it forgets them
+        owned = {nm: [o[0] for o in self.outputs if self.owner(o[0]) == nm]
+                 for nm in sel}
+        self.rec = {o: ((None, None) if nd in gone else (nd, lv))
+                    for o, (nd, lv) in self.rec.items()}
         self.nodes = [n for n in self.nodes if n[0] not in gone]
         before = len(self.regions)
         self.regions = [r for r in self.regions
@@ -865,7 +917,7 @@ class Editor:
                         + d[3:] for d in self.derived]
         og = 0
         for nm in sel:
-            for out in [o[0] for o in self.outputs if self.owns(nm, o[0])]:
+            for out in owned[nm]:
                 if not self.in_use(out):
                     self.remove_output(out)
                     og += 1
@@ -935,7 +987,13 @@ class Editor:
             return (0, 1, f"cannot use rig {name} -- not in it, or not the "
                     f"same kind: {', '.join(refused)}")
         fills = {d[0]: d for d in self.derived if self.kind(d) == "filled"}
+        had = set(self.out_names())
         self.outputs = [list(o) for o in routs]
+        # the ones the map had keep their record, a recorded none too; only
+        # the ones the rig adds are worked out
+        for o in self.outputs:
+            if o[0] not in had:
+                self.rec[o[0]] = self.derive_owner(o[0])
         new = []
         for d in rder:
             if d[3] == "after":
@@ -1083,8 +1141,8 @@ class Editor:
         this level (P, P-2 ...); else one named after nm that nm feeds on no
         other level."""
         names = self.out_names()
-        on = self.level_output(nm, self.cur)
-        if on in names and self.owner(on) == nm:
+        on = self.own_output_on(nm, self.cur)
+        if on is not None:
             return on
         elsewhere = {l[1] for k, lv in enumerate(self.levels) if k != self.cur
                      for l in lv["links"].get(nm, []) if l[0] == "out"}
@@ -1112,6 +1170,7 @@ class Editor:
                 while on in self.out_names():
                     on, j = f"{stem}_{j}", j + 1
                 self.outputs.append([on, self.next_channel(), 1.0])
+                self.rec[on] = (n, self.cur)
                 made += 1
             self.links[n] = [("out", on, 1.0)]
             done.append(n)
@@ -1238,6 +1297,9 @@ class Editor:
             if h != base:
                 level["heights"][nm] = h
         self.levels.insert(at, level)
+        # every level from the new one up moves up; what they own with them
+        self.rec = {o: (nd, lv + 1 if lv is not None and lv >= at else lv)
+                    for o, (nd, lv) in self.rec.items()}
         self.cur = at
         msg = f"new level {at + 1} of {n + 1}, at {fmt(base)}"
         if self.auto:
@@ -1279,6 +1341,7 @@ class Editor:
                 while on in self.out_names():
                     on, j = f"{stem}_{j}", j + 1
                 self.outputs.append([on, self.next_channel(), 1.0])
+                self.rec[on] = (nm, at)
                 own[nm] = on
                 made += 1
             for nm in self.names():
@@ -1614,10 +1677,13 @@ class Editor:
         # 3B-6g2: and the outputs its copies own, fed or not -- named
         # nm for level 1, nm-<level> for the others
         for o in self.outputs:
-            m = self.owner(o[0])
-            if m is not None and self.own_level(m, o[0]) == gone + 1:
+            if self.owner_level(o[0]) == gone:
                 used.add(o[0])
         del self.levels[gone]
+        # what that level owned keeps its node, with no level; above it, down
+        self.rec = {o: (nd, None if lv == gone
+                        else lv - 1 if lv is not None and lv > gone else lv)
+                    for o, (nd, lv) in self.rec.items()}
         self.cur = max(0, gone - 1)
         # The outputs only that level used go with it (3A-6d), unless a node
         # on another level or an after-fed derived output still uses them.
@@ -1748,6 +1814,7 @@ class Editor:
                         ("A", "B", "C", "D")]
         for i, nm in enumerate(["front", "left", "right", "rear"]):
             self.outputs.append([nm, i, 1.0])
+            self.rec[nm] = (nm, 0)
         for n in ["front", "left", "right", "rear"]:
             self.bind_one(n, n)
         for o in ["front", "left", "right", "rear"]:
@@ -1771,6 +1838,7 @@ class Editor:
         self.regions = [("RL", "RR", "FR", "FL")]
         for i, nm in enumerate(["FL", "FR", "RL", "RR"]):
             self.outputs.append([nm, i, 1.0])
+            self.rec[nm] = (nm, 0)
             self.bind_one(nm, nm)
         was = self.auto
         self.auto = True
@@ -1803,9 +1871,11 @@ class Editor:
     def own_output_here(self, name):
         """The node's own output on the current level, or None: the first
         it feeds here that is its own."""
-        for l in self.levels[self.cur]["links"].get(name, []):
-            if l[0] == "out" and self.owner(l[1]) == name:
-                return l[1]
+        on = self.own_output_on(name, self.cur)
+        if on is not None and any(
+                l[0] == "out" and l[1] == on
+                for l in self.levels[self.cur]["links"].get(name, [])):
+            return on
         return None
 
     def octahedron(self):
@@ -1823,8 +1893,10 @@ class Editor:
         names = ["N", "E", "S", "W", "C"]
         for i, nm in enumerate(names):
             self.outputs.append([nm, i, 1.0])
+            self.rec[nm] = (nm, 0)
         for i, nm in enumerate(names):
             self.outputs.append([nm + "-2", 5 + i, 1.0])
+            self.rec[nm + "-2"] = (nm, 1)
         rim = {nm: 0.0 for nm in names[:4]}
         self.levels = [
             dict(base=-0.5, heights=dict(rim), values={},
@@ -1863,6 +1935,10 @@ class Editor:
             self.outputs, self.derived = [], []
             for level in self.levels:
                 level["links"] = {}
+        self.rec = {}
+        if with_outputs:   # a file records no owner: worked out from names
+            for o in self.outputs:
+                self.rec[o[0]] = self.derive_owner(o[0])
         self.select_only(None)
         self.settle()
 
@@ -2612,6 +2688,17 @@ class Script:
         self.out.append("PLACES EXPECT " + " ".join(
             f"{n} {lv} {lvs} {int(pl)} {fmt(x)} {fmt(y)} {fmt(z)}"
             for n, lv, lvs, pl, x, y, z in self.ed.output_places()))
+
+    def owners(self):
+        """3B-6i-1: each output's recorded owner, as output>node@level
+        (level counted from 1), with - for none."""
+        def one(o):
+            nd, lv = self.ed.rec.get(o[0], (None, None))
+            if nd is None:
+                return f"{o[0]}>-"
+            return f"{o[0]}>{nd}@{'-' if lv is None else lv + 1}"
+        self.out.append("OWNERS EXPECT " + " ".join(
+            one(o) for o in self.ed.outputs))
 
     def own(self):
         """3B-2b: each node's own output on the current level -- the colour
@@ -3409,6 +3496,7 @@ def build():
     build_overlap(out)
     build_curves(out)
     build_own(out)
+    build_owners(out)
     build_cells(out)
     return out
 
@@ -4692,6 +4780,246 @@ def build_own(out):
     out.append("# level 1 still has n1's own output")
     t.do("leveldown")
     t.select("n1")
+    t.do("silence")
+    t.do("clear")
+    t.end()
+
+
+def build_owners(out):
+    out.append("#" + "-" * 68)
+    out.append("# ROUND 3B-6i-1: EACH OUTPUT RECORDS ITS OWNER")
+    out.append("#")
+    out.append("# OWNERS lists each output as output>node@level (level from 1),")
+    out.append("# output>- for none, output>node@- for a node with no level.")
+    out.append("# The reference keeps its own record, changed by its own")
+    out.append("# operations; only a map just opened, and the outputs a rig")
+    out.append("# adds, are worked out from names and bindings.")
+    out.append("#" + "-" * 68)
+
+    t = Script(out, "owners_builtin_maps",
+               "3B-6i-1: each built-in map: outputs named for a node belong "
+               "to it, on the level the names say")
+    for op in ("example", "room", "octahedron"):
+        t.do(op)
+        t.owners()
+    t.end()
+
+    t = Script(out, "owners_placing",
+               "3B-6i-1: a placed node's own outputs belong to it, one per "
+               "level; with auto-output off a node has none; an output made "
+               "with o belongs to no node")
+    t.do("place", (0.2, 0.2)); t.do("place", (0.8, 0.2))
+    t.owners()
+    t.do("newlevel", 1)
+    t.do("place", (0.5, 0.8))
+    t.owners()
+    t.do("auto")
+    t.do("place", (0.5, 0.5))
+    t.owners()
+    t.do("auto")
+    t.do("newoutput")
+    t.owners()
+    t.do("undo")
+    t.owners()
+    t.end()
+
+    polar = G.Polar((0.5, 0.5), 0.1, 8, 0.0)
+    t = Script(out, "owners_layout",
+               "3B-6i-1: a ring laid out on two levels: every node's outputs "
+               "belong to it on each level",
+               grid=polar, spec=polar.spec())
+    t.do("newlevel", 1)
+    t.do("layout", (0.5, 0.82), 1, False)
+    t.owners()
+    t.end()
+
+    t = Script(out, "owners_levels_above_and_below",
+               "3B-6i-1: a level above, then one BELOW it: n0-2 moves to "
+               "level 3 and the new level's output is n0-2_2, on level 2; "
+               "then each level removed, and undone")
+    t.do("place", (0.2, 0.2)); t.do("place", (0.8, 0.2))
+    t.do("newlevel", 1)
+    t.owners()
+    t.do("newlevel", 0)
+    t.owners()
+    out.append("# the new level 2 goes: its outputs go, n0-2 comes down to 2")
+    t.do("removelevel")
+    t.owners()
+    t.do("undo")
+    t.owners()
+    t.do("golevel", 2)
+    out.append("# level 3 goes, its nodes silent: n0-2 and n1-2 are named for")
+    out.append("# level 2 but are level 3's, fed or not, and go with it")
+    t.select("n0", "n1"); t.do("silence")
+    t.do("removelevel")
+    t.owners()
+    t.do("undo"); t.do("redo")
+    t.owners()
+    t.end()
+
+    t = Script(out, "owners_level_below_first",
+               "3B-6i-1: a level BELOW level 1: the plain names n0 and n1 "
+               "now belong to level 2, and the new level's are n0-1, n1-1")
+    t.do("place", (0.2, 0.2)); t.do("place", (0.8, 0.2))
+    t.do("newlevel", 0)
+    t.owners()
+    t.do("removelevel")
+    t.owners()
+    t.end()
+
+    t = Script(out, "owners_level_removed_output_kept",
+               "3B-6i-1: a level removed whose output another node still "
+               "feeds: the output stays, with its node and no level")
+    t.do("place", (0.2, 0.2)); t.do("place", (0.8, 0.2))
+    t.do("newlevel", 1)
+    out.append("# n1 feeds n0's output on level 2 too")
+    t.select("n1"); t.do("pick", "n0-2"); t.do("bind")
+    t.do("leveldown")
+    t.select("n1"); t.do("pick", "n0-2"); t.do("bind")
+    t.owners()
+    t.do("levelup")
+    t.do("removelevel")
+    t.owners()
+    out.append("# and a new level above takes the name n0-2_2: n0-2 has none")
+    t.do("newlevel", 1)
+    t.owners()
+    t.end()
+
+    t = Script(out, "owners_delete_node",
+               "3B-6i-1: a node deleted whose output another node feeds: "
+               "the output stays and belongs to nobody; the nodes after it "
+               "keep their outputs when the ids move")
+    for p in [(0.2, 0.2), (0.8, 0.2), (0.5, 0.8)]:
+        t.do("place", p)
+    t.select("n0"); t.do("pick", "n1"); t.do("bind")
+    t.select("n1")
+    t.do("remove")
+    t.owners()
+    t.select("n2")
+    t.do("remove")
+    t.owners()
+    t.do("undo")
+    t.owners()
+    t.end()
+
+    t = Script(out, "owners_clear_makes_own",
+               "3B-6i-1: c on a node whose own output is gone makes one, "
+               "and it belongs to the node on that level")
+    t.do("place", (0.2, 0.2))
+    t.do("pick", "n0"); t.do("removeoutput")
+    t.owners()
+    t.select("n0"); t.do("clear")
+    t.owners()
+    t.do("newlevel", 1)
+    t.do("pick", "n0-2"); t.do("removeoutput")
+    t.do("clear")
+    t.owners()
+    t.end()
+
+    t = Script(out, "owners_rig_adds_and_reorders",
+               "3B-6i-1: a rig that adds outputs and brings the order of its "
+               "own: the outputs the map had keep their owner, the added "
+               "ones are worked out from their names")
+    for p in [(0.2, 0.2), (0.8, 0.2), (0.5, 0.8)]:
+        t.do("place", p)
+    t.do("newoutput")
+    t.do("newlevel", 1)
+    t.do("saverig", "owned")
+    t.do("pick", "n0"); t.do("removeoutput")
+    t.do("pick", "n1-2"); t.do("removeoutput")
+    t.owners()
+    t.do("userig", "owned")
+    t.owners()
+    t.do("undo")
+    t.owners()
+    t.do("redo")
+    t.owners()
+    t.end()
+
+    t = Script(out, "owners_o_output_stays_unowned_through_rig",
+               "3B-6i-1: an output made with o is unowned, and stays so "
+               "through a rig even though a node of that name fits it "
+               "(the map file has a node called out1)")
+    t.do("fixture", "map3_owner_names", "owner_names")
+    t.do("openpair", "owner_names")
+    t.do("place", (0.9, 0.9))
+    t.do("newoutput")
+    t.owners()
+    t.do("saverig", "names")
+    t.do("pick", "n3"); t.do("removeoutput")
+    t.owners()
+    t.do("userig", "names")
+    t.owners()
+    out.append("# deleting the node called out1 leaves the output called out1:")
+    out.append("# it never belonged to that node")
+    t.select("out1"); t.do("remove")
+    t.owners()
+    t.end()
+
+    t = Script(out, "owners_file_with_stale_level_numbers",
+               "3B-6i-1: a map saved after a level went in BELOW and opened "
+               "again: its names say level 1 for n0 and 2 for n0-2, but it "
+               "is fed on 2 and 3, so the record says that")
+    t.do("place", (0.2, 0.2))
+    t.do("newlevel", 1)
+    t.do("golevel", 0)
+    t.do("newlevel", 0)
+    t.owners()
+    t.do("savepair", "stale")
+    t.do("empty")
+    t.do("openpair", "stale")
+    t.owners()
+    t.end()
+
+    t = Script(out, "owners_stale_names_second_insertion",
+               "3B-6i-1: the same with a level in the middle: n0-2 is fed "
+               "on level 3 and n0-2_2 on level 2, as the names n0-2 and "
+               "n0-2_2 cannot say")
+    t.do("place", (0.2, 0.2)); t.do("place", (0.8, 0.2))
+    t.do("newlevel", 1)
+    t.do("newlevel", 0)
+    t.do("savepair", "middle")
+    t.do("empty")
+    t.do("openpair", "middle")
+    t.owners()
+    t.end()
+
+    t = Script(out, "owners_silent_on_level_one_bound_on_two",
+               "3B-6i-1: n0 silenced on level 1 and bound by hand to its own "
+               "plain output on level 2 only: the name is not out of date "
+               "(nothing on level 1 is a different output of its own), so "
+               "n0 stays with level 1 when the map is opened")
+    t.do("place", (0.2, 0.2))
+    t.do("newlevel", 1)
+    t.select("n0"); t.do("pick", "n0"); t.do("bind")
+    t.do("leveldown")
+    t.do("silence")
+    t.owners()
+    t.do("savepair", "quiet")
+    t.do("empty")
+    t.do("openpair", "quiet")
+    t.owners()
+    t.end()
+
+    t = Script(out, "owners_same_node_and_level",
+               "3B-6i-1: two outputs the same node's on the same level (a "
+               "file's names allow it): the one it feeds there is its own; "
+               "if it feeds neither, the lower-numbered. c shows which")
+    t.do("place", (0.2, 0.2))
+    t.do("newlevel", 1)
+    t.do("golevel", 0)
+    t.do("newlevel", 0)
+    t.do("golevel", 1)
+    t.select("n0"); t.do("silence")
+    t.do("golevel", 2)
+    t.do("silence")
+    t.do("savepair", "twins")
+    t.do("empty")
+    t.do("openpair", "twins")
+    t.owners()
+    t.select("n0")
+    t.do("clear")
+    t.do("undo")
     t.do("silence")
     t.do("clear")
     t.end()

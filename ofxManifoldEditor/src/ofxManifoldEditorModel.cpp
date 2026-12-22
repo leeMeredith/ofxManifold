@@ -103,13 +103,93 @@ std::string offset(float d) {
 
 } // namespace
 
-NodeID Model::ownerOf(const std::string& output) const {
-    const NodeID exact = manifold_.findNode(output);
-    if (exact != InvalidNode) return exact;
-    for (NodeID n = 0; n < manifold_.nodeCount(); ++n) {
-        if (owns(manifold_.node(n).name, output)) return n;
+NodeID Model::ownerOf(TargetID output) const {
+    const auto node = map_.owner(output).node;
+    return node ? *node : InvalidNode;
+}
+
+std::optional<LevelID> Model::ownerLevel(TargetID output) const {
+    return map_.owner(output).level;
+}
+
+// The ONE place an output's owner is worked out from names (3B-6i-1): for a
+// map just opened, a built-in map, and the outputs a rig adds. Everything
+// else reads and keeps the record in Map3D.
+//
+// Node: the node of that exact name, else the first node it is named after.
+// Level: the level the name says, if there is one -- unless the node feeds
+// the output on exactly one OTHER level and, on the level the name says, feeds
+// a different output of its own: then the name is out of date (a level went in
+// below it) and the level it is fed on wins. If the name's level is not there,
+// the one level the node feeds it on, if there is exactly one; else none.
+void Model::deriveOwners(const std::vector<TargetID>& which) {
+    const Mapping& room = mapping();
+    for (TargetID t : which) {
+        if (t >= room.targetCount()) continue;
+        const std::string& nm = room.targetName(t);
+        NodeID node = manifold_.findNode(nm);
+        for (NodeID n = 0; node == InvalidNode && n < manifold_.nodeCount(); ++n) {
+            if (owns(manifold_.node(n).name, nm)) node = n;
+        }
+        if (node == InvalidNode) {
+            map_.setOwner(t, std::nullopt, std::nullopt);
+            continue;
+        }
+        const std::string& who = manifold_.node(node).name;
+        std::vector<LevelID> fed;
+        for (LevelID k = 0; k < map_.count(); ++k) {
+            const Mapping& lv = map_.level(k);
+            for (std::size_t i = 0; i < lv.linkCount(node); ++i) {
+                const Link& l = lv.link(node, i);
+                if (l.kind == DestKind::Output && l.id == t) {
+                    fed.push_back(k);
+                    break;
+                }
+            }
+        }
+        const int say = ownLevel(who, nm) - 1;
+        std::optional<LevelID> level;
+        if (say >= 0 && static_cast<LevelID>(say) < map_.count()) {
+            level = static_cast<LevelID>(say);
+            if (fed.size() == 1 && fed[0] != *level) {
+                const Mapping& here = map_.level(*level);
+                for (std::size_t i = 0; i < here.linkCount(node); ++i) {
+                    const Link& l = here.link(node, i);
+                    if (l.kind == DestKind::Output && l.id != t
+                        && owns(who, room.targetName(l.id))) {
+                        level = fed[0];
+                        break;
+                    }
+                }
+            }
+        } else if (fed.size() == 1) {
+            level = fed[0];
+        }
+        map_.setOwner(t, node, level);
     }
-    return InvalidNode;
+}
+
+// The one choice of a node's own output on a level (3B-6i-1): the outputs
+// recorded as that node's on that level; if several, the one the node feeds
+// on that level; if that is still not one, the lowest output number.
+TargetID Model::ownOutputOn(NodeID node, LevelID level) const {
+    if (level >= map_.count()) return InvalidTarget;
+    const Mapping& lv = map_.level(level);
+    std::vector<TargetID> mine;
+    for (TargetID t = 0; t < lv.targetCount(); ++t) {
+        const OutputOwner o = map_.owner(t);
+        if (o.node && *o.node == node && o.level && *o.level == level) {
+            mine.push_back(t);
+        }
+    }
+    if (mine.empty()) return InvalidTarget;
+    for (TargetID t : mine) {
+        for (std::size_t i = 0; i < lv.linkCount(node); ++i) {
+            const Link& l = lv.link(node, i);
+            if (l.kind == DestKind::Output && l.id == t) return t;
+        }
+    }
+    return mine.front();
 }
 
 std::vector<OutputPlace> Model::outputPlaces() const {
@@ -131,7 +211,7 @@ std::vector<OutputPlace> Model::outputPlaces() const {
         }
     }
     for (TargetID t = 0; t < T; ++t) {
-        const NodeID o = ownerOf(mapping().targetName(t));
+        const NodeID o = ownerOf(t);
         if (o == InvalidNode) continue;
         OutputPlace& p = out[t];
         p.placed = true;
@@ -143,14 +223,8 @@ std::vector<OutputPlace> Model::outputPlaces() const {
 }
 
 TargetID Model::ownOutput(NodeID node) const {
-    const Mapping& m = mapping();
-    for (std::size_t i = 0; i < m.linkCount(node); ++i) {
-        const Link& l = m.link(node, i);
-        if (l.kind == DestKind::Output && ownerOf(m.targetName(l.id)) == node) {
-            return l.id;
-        }
-    }
-    return InvalidTarget;
+    const TargetID own = ownOutputOn(node, level_);
+    return own != InvalidTarget && feeds(node, own) ? own : InvalidTarget;
 }
 
 std::string Model::levelLabel(NodeID node) const {
@@ -218,6 +292,7 @@ void Model::loadExample() {
     map_.bindSilence(0, D, 1.0f / 3.0f);
     map_.addDerived("sub", 4, 1.0f, SumMode::Linear, {{N, 1.0f}, {O, 1.0f}});
     (void)A;
+    deriveOwners({front, left, right, rear});
 
     selectOnlyOutput(front);
     settleCurrentOutput();
@@ -233,11 +308,14 @@ void Model::loadRoom() {
     manifold_.addRegion({RL, RR, FR, FL});
     TargetID first = InvalidTarget;
     int ch = 0;
+    std::vector<TargetID> base;
     for (NodeID id : {FL, FR, RL, RR}) {
         const TargetID t = map_.addOutput(manifold_.node(id).name, ch++);
         map_.bind(0, id, t);
+        base.push_back(t);
         if (first == InvalidTarget) first = t;
     }
+    deriveOwners(base);
     refreshTopology();
     // The middle and the top, each with its own outputs, whatever the
     // auto-output setting is; it is left as it was.
@@ -265,11 +343,14 @@ void Model::loadOctahedron() {
     manifold_.addTriangle(C, W, N);
     TargetID first = InvalidTarget;
     int ch = 0;
+    std::vector<TargetID> base;
     for (NodeID id : {N, E, S, W, C}) {
         const TargetID t = map_.addOutput(manifold_.node(id).name, ch++);
         map_.bind(0, id, t);
+        base.push_back(t);
         if (first == InvalidTarget) first = t;
     }
+    deriveOwners(base);
     refreshTopology();
     // The top: a copy with its own outputs, as n makes it, whatever the
     // auto-output setting is; it is left as it was.
@@ -313,6 +394,9 @@ void Model::adopt(Manifold2D m, Map3D map) {
     manifold_ = std::move(m);
     map_ = std::move(map);
     level_ = 0;
+    std::vector<TargetID> all;   // a file records no owner: work every one out
+    for (TargetID t = 0; t < mapping().targetCount(); ++t) all.push_back(t);
+    deriveOwners(all);
     currentValue_ = map_.valueSet().empty() ? NoValue : 0;
     selectOnlyOutput(InvalidTarget);
     settleCurrentOutput();
@@ -477,6 +561,7 @@ void Model::giveOutputs(const std::vector<NodeID>& ids) {
             const TargetID t = map_.addOutput(on, nextFreeChannel());
             if (t == InvalidTarget) continue;
             map_.bind(k, id, t);
+            map_.setOwner(t, id, k);
             if (first == InvalidTarget) first = t;
         }
     }
@@ -1360,8 +1445,14 @@ Result Model::remove(const Selection& sel) {
     // NodeIDs after the first removed one are renumbered. The mapping holds
     // NodeIDs, so it MUST follow, or every binding after the deleted node
     // would silently move to the wrong node (outputs decision E, D-020).
-    std::vector<std::string> names;
-    for (NodeID id : sel.nodes()) names.push_back(manifold_.node(id).name);
+    // Their own outputs are found by the record, before the ids move.
+    std::vector<std::vector<std::string>> owned;
+    for (NodeID id : sel.nodes()) {
+        owned.emplace_back();
+        for (TargetID t = 0; t < mapping().targetCount(); ++t) {
+            if (ownerOf(t) == id) owned.back().push_back(mapping().targetName(t));
+        }
+    }
     std::vector<NodeID> remap;
     manifold_.removeNodes(sel.nodes(), &remap, &regionsGone);
     map_.remapNodes(remap);   // every level's heights, bindings and values
@@ -1372,13 +1463,7 @@ Result Model::remove(const Selection& sel) {
     // by hand never share a node's name, so they are never removed this way.
     // With levels, its own outputs on the other levels too (nm-2, ...).
     std::size_t outsGone = 0;
-    for (const std::string& nm : names) {
-        std::vector<std::string> own;
-        for (TargetID t = 0; t < mapping().targetCount(); ++t) {
-            if (owns(nm, mapping().targetName(t))) {
-                own.push_back(mapping().targetName(t));
-            }
-        }
+    for (const std::vector<std::string>& own : owned) {
         for (const std::string& on : own) {
             const TargetID t = mapping().findTarget(on);
             if (t != InvalidTarget && !outputInUse(t)) {
@@ -1450,6 +1535,10 @@ Result Model::useRig(const Mapping& rig, const std::string& name) {
         ? std::string() : mapping().targetName(currentOutput_);
     std::vector<std::string> picked;
     for (TargetID t : outputSel_) picked.push_back(mapping().targetName(t));
+    std::vector<std::string> had;   // the rig may add outputs: they are new
+    for (TargetID t = 0; t < mapping().targetCount(); ++t) {
+        had.push_back(mapping().targetName(t));
+    }
 
     // Every level at once, or none (Map3D::useRig).
     std::vector<std::string> refused;
@@ -1461,6 +1550,17 @@ Result Model::useRig(const Mapping& rig, const std::string& name) {
         return refusal("cannot use rig " + name + " -- not in it, or not "
                        "the same kind: " + list, 4.0f);
     }
+    // The outputs the map had keep the owner it recorded, a recorded none
+    // included (Map3D::useRig carried them); only the ones the rig added are
+    // worked out.
+    std::vector<TargetID> added;
+    for (TargetID t = 0; t < mapping().targetCount(); ++t) {
+        if (std::find(had.begin(), had.end(), mapping().targetName(t))
+            == had.end()) {
+            added.push_back(t);
+        }
+    }
+    deriveOwners(added);
     currentOutput_ = current.empty() ? InvalidTarget
                                      : mapping().findTarget(current);
     outputSel_.clear();
@@ -1682,23 +1782,19 @@ Result Model::clear(const Selection& sel) {
     for (NodeID id : sel.nodes()) {
         const std::string nm = manifold_.node(id).name;
         // Its own output on this level: the one named for the level ...
-        TargetID own = InvalidTarget;
         const std::string named = levelOutput(nm, level_);
-        const TargetID t0 = mapping().findTarget(named);
-        if (t0 != InvalidTarget && ownerOf(named) == id) own = t0;
-        // ... else one named after it that it feeds on no other level.
+        TargetID own = ownOutputOn(id, level_);
+        // ... else one of its that it feeds on no other level.
         if (own == InvalidTarget) {
             for (TargetID t = 0; t < mapping().targetCount(); ++t) {
-                const std::string on = mapping().targetName(t);
-                if (ownerOf(on) != id) continue;
+                if (ownerOf(t) != id) continue;
                 bool elsewhere = false;
                 for (LevelID k = 0; k < map_.count() && !elsewhere; ++k) {
                     if (k == level_) continue;
                     const Mapping& lv = map_.level(k);
                     for (std::size_t i = 0; i < lv.linkCount(id); ++i) {
                         const Link& l = lv.link(id, i);
-                        if (l.kind == DestKind::Output
-                            && lv.targetName(l.id) == on) {
+                        if (l.kind == DestKind::Output && l.id == t) {
                             elsewhere = true;
                             break;
                         }
@@ -1716,6 +1812,7 @@ Result Model::clear(const Selection& sel) {
             }
             own = map_.addOutput(on, nextFreeChannel());
             if (own == InvalidTarget) { without.push_back(nm); continue; }
+            map_.setOwner(own, id, level_);
             ++made;
         }
         map_.clearBindings(level_, id);
@@ -1979,7 +2076,7 @@ Result Model::newLevelUnchecked(bool above) {
                         silence[id].push_back(l.weight);
                         continue;
                     }
-                    const NodeID m = ownerOf(lv.targetName(l.id));
+                    const NodeID m = ownerOf(l.id);
                     const NodeID to = (m != InvalidNode) ? m : id;
                     sends[id].push_back({to, l.weight});
                     needed[to] = 1;
@@ -1997,7 +2094,10 @@ Result Model::newLevelUnchecked(bool above) {
                 on = stem + "_" + std::to_string(j);
             }
             own[id] = map_.addOutput(on, nextFreeChannel());
-            if (own[id] != InvalidTarget) ++made;
+            if (own[id] != InvalidTarget) {
+                map_.setOwner(own[id], id, at);
+                ++made;
+            }
         }
         for (NodeID id = 0; id < count; ++id) {
             if (sends[id].empty() && silence[id].empty()) continue;
@@ -2320,15 +2420,11 @@ Result Model::removeLevelUnchecked() {
             }
         }
     }
-    // And the outputs its copies own, fed or not (3B-6g2): named for the
-    // node alone on level 1, node-<level> on the others.
+    // And the outputs its copies own, fed or not (3B-6g2): the ones recorded
+    // as owned on that level.
     for (TargetID t = 0; t < mapping().targetCount(); ++t) {
-        const std::string& nm = mapping().targetName(t);
-        const NodeID owner = ownerOf(nm);
-        if (owner != InvalidNode
-            && ownLevel(manifold_.node(owner).name, nm)
-               == static_cast<int>(gone) + 1) {
-            used.push_back(nm);
+        if (ownerLevel(t) == std::optional<LevelID>(gone)) {
+            used.push_back(mapping().targetName(t));
         }
     }
     map_.removeLevel(gone);
@@ -2409,7 +2505,7 @@ std::vector<LinkLine> linkLines(const Model& model, const Selection& sel) {
             if (l.kind != DestKind::Output) continue;
             // To the node the output belongs to: on a level past the first,
             // B's output is B-2 (3A-9).
-            const NodeID to = model.ownerOf(mp.targetName(l.id));
+            const NodeID to = model.ownerOf(l.id);
             if (to == InvalidNode || to == n) continue;   // no node, or itself
             const bool out = sel.contains(n), in = sel.contains(to);
             if (!out && !in) continue;
