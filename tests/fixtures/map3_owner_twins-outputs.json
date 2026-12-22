@@ -1,0 +1,28 @@
+{
+  "version": 3,
+  "outputs": [
+    {
+      "name": "n0",
+      "channel": 0,
+      "trim": 1.0
+    },
+    {
+      "name": "n0-2",
+      "channel": 1,
+      "trim": 1.0
+    },
+    {
+      "name": "n0-1",
+      "channel": 2,
+      "trim": 1.0
+    }
+  ],
+  "bindings": [
+    {
+      "node": "n0",
+      "target": "n0-1",
+      "weight": 1.0
+    }
+  ],
+  "aggregators": []
+}

@@ -331,7 +331,7 @@ the current level alone, off its column; `x` puts the selected nodes back over
 their columns. The map draws the current level in its own shape, the others
 faint beneath; the player and each output's place follow it. A change that would
 flatten or turn over a region, or fold the map over itself between two levels,
-is refused. A shaped map is saved at version 5. `n` copies the current level to
+is refused. A shaped map is saved at version 5. Every output remembers which node and level it belongs to (round 3B-6i); the outputs file records that only when the names and bindings do not already say it, and then it is version 4, which an older reader refuses. A map that needs none saves exactly as before. `n` copies the current level to
 a new one above, `N` below; with auto-output on, the new level mirrors the one
 it is copied from: a node that feeds its own output gets one of its own there
 (`front-2`), a node that feeds others feeds their copies, and a silent node
@@ -415,7 +415,7 @@ Vectors are classed by where their authority comes from:
 | `CROSS` | an independent implementation | the two disagree |
 | `SPEC` | a rule we invented | we are inconsistent with ourselves |
 
-1523 vectors across seventeen suites, plus 712 mutation gates that introduce known
+1557 vectors across seventeen suites, plus 728 mutation gates that introduce known
 faults and require each to be caught — because a suite that has never gone red
 is an assertion rather than a check. Each gate runs only the suites that compile
 the file it mutates, found by asking the compiler (`tests/gate.py`): a suite

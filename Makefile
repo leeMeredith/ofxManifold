@@ -67,7 +67,8 @@ INTERP   := src/interpretation/ofxManifoldCurves.h \
 
 MAPPING  := src/mapping/ofxManifoldMapping.h \
             src/mapping/ofxManifoldRig.h \
-            src/mapping/ofxManifoldMap3D.h
+            src/mapping/ofxManifoldMap3D.h \
+            src/mapping/ofxManifoldOwners.h
 
 # The editor package: an addon of its own, outside ofxManifold's src/ so it is
 # never compiled into projects that want only the manifold (DECISIONS.md D-024 A).

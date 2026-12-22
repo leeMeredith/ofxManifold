@@ -42,6 +42,7 @@
 // level the map file does not have.
 
 #include "../mapping/ofxManifoldMap3D.h"
+#include "../mapping/ofxManifoldOwners.h"
 #include "ofxManifoldSerialize.h"
 
 #include <sstream>
@@ -159,16 +160,32 @@ inline std::string saveManifold3D(const Manifold2D& m, const Map3D& map) {
     return o.str();
 }
 
+// The outputs file. Version 4 (3B-6i-2) is written ONLY when some output's
+// recorded owner is not what its name and bindings say (ownerFromNames), the
+// one thing a file of any older version cannot hold. Otherwise the bytes are
+// exactly what they were before. In version 4 the file is the whole truth: an
+// output with no "owner" has none, and nothing is worked out from names.
 inline std::string saveMapping3D(const Map3D& map, const Manifold2D& m) {
-    if (map.count() == 1) return saveMapping(map.level(0), m);
+    std::vector<OutputOwner> record;
+    const bool withOwners = !ownersFollowNames(m, map);
+    if (withOwners) {
+        for (TargetID t = 0; t < map.level(0).targetCount(); ++t) {
+            record.push_back(map.owner(t));
+        }
+    }
+    const std::vector<OutputOwner>* owners = withOwners ? &record : nullptr;
+    if (map.count() == 1) {
+        return withOwners ? saveMappingV2(map.level(0), m, owners)
+                          : saveMapping(map.level(0), m);
+    }
 
     // Version 3: bindings carry their level. Outputs and derived outputs are
     // every level's, written once, from the first.
     const Mapping& room = map.level(0);
     std::ostringstream o;
     o << "{\n";
-    o << "  \"version\": 3,\n";
-    detail::writeOutputs(o, room);
+    o << "  \"version\": " << (withOwners ? 4 : 3) << ",\n";
+    detail::writeOutputs(o, room, owners, &m);
     o << ",\n";
     o << "  \"bindings\": [\n";
     bool first = true;
@@ -202,7 +219,8 @@ inline std::string saveMapping3D(const Map3D& map, const Manifold2D& m) {
 // and an outputs file with no levels open as a 3D map of one level.
 //
 // Refused, with the reason, and leaving `m` and `out` untouched, if either
-// file is refused on its own, if the outputs file binds on a level the map
+// file is refused on its own, if an owner in the outputs file (version 4)
+// names a node or level the map does not have, if the outputs file binds on a level the map
 // file does not have, if levels cross -- or touch in a file older than
 // version 4 --, if a node is off its column in a file older than version 5
 // or the places leave the map unsound, if a value is set that was
@@ -320,6 +338,8 @@ inline LoadResult loadMap3D(const std::string& mapText,
 
     // ---- bindings, per level ---------------------------------------------------
     std::vector<Mapping> routing(geometry.count());
+    std::vector<OutputOwner> owners;   // what a version 4 file records
+    bool fromFile = false;             // ... and whether the file did
     {
         const json::ParseResult op = json::parse(outputsText);
         if (!op.ok) {
@@ -330,9 +350,10 @@ inline LoadResult loadMap3D(const std::string& mapText,
         int version = 0;
         if (!detail::readMappingHeader(op.value, version, res.error)) return res;
         if (!detail::readMappingLevels(op.value, version, floor, routing, true,
-                                       res.error)) {
+                                       &owners, res.error)) {
             return res;
         }
+        fromFile = version >= 4;
     }
 
     Map3D built;
@@ -342,6 +363,15 @@ inline LoadResult loadMap3D(const std::string& mapText,
             res.error = why;
             return res;
         }
+    }
+
+    // ---- owners (3B-6i-2): version 4 from the file, older versions by the
+    // rule. Every output gets one here, so no later path works them out again.
+    for (TargetID t = 0; t < built.level(0).targetCount(); ++t) {
+        const OutputOwner o = fromFile
+            ? (t < owners.size() ? owners[t] : OutputOwner{})
+            : ownerFromNames(floor, built, t);
+        built.setOwner(t, o.node, o.level);
     }
 
     // ---- values -------------------------------------------------------------

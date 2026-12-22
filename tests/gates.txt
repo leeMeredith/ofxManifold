@@ -860,7 +860,7 @@ nl: yes
 
 gate: Output sources written as version 2
 file: src/io/ofxManifoldSerialize.h
-find: (mappingNeedsV3(mp) ? 3 : 2)
+find: mappingNeedsV3(mp) ? 3 : 2
 replace: 2
 
 gate: Version 2 file reads an output source
@@ -1271,8 +1271,8 @@ replace:                 continue;
 
 gate: A one-level map not saved as a 2D outputs file
 file: src/io/ofxManifoldSerialize3D.h
-find:     if (map.count() == 1) return saveMapping(map.level(0), m);
-replace:     (void)0;
+find:     if (map.count() == 1) {
+replace:     if (false) {
 
 gate: A flat map not saved as a 2D map file
 file: src/io/ofxManifoldSerialize3D.h
@@ -1648,13 +1648,13 @@ replace:             && !feedsDerived(mapping(), t)) {\n            doomed.push_
 nl: yes
 
 gate: Deleting a node leaves its own outputs on other levels
-file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+file: src/mapping/ofxManifoldOwners.h
 find:     if (out == nm) return true;\n    if (out.size() <= nm.size() + 1
 replace:     return out == nm;\n    if (out.size() <= nm.size() + 1
 nl: yes
 
 gate: An own output kept unique with _2 is not the node's
-file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+file: src/mapping/ofxManifoldOwners.h
 find:     return digits() && i == out.size();
 replace:     return false;
 
@@ -1830,9 +1830,9 @@ find:             const NodeID to = model.ownerOf(l.id);
 replace:             const NodeID to = m.findNode(mp.targetName(l.id));
 
 gate: An output is owned only by a node of its exact name
-file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
-find:             if (owns(manifold_.node(n).name, nm)) node = n;
-replace:             if (false) node = n;
+file: src/mapping/ofxManifoldOwners.h
+find:         if (outputNamedFor(floor.node(n).name, nm)) node = n;
+replace:         if (false) node = n;
 
 gate: A new level folds links between nodes into the node's own output
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
@@ -3759,14 +3759,14 @@ find:             else if (*o.level > k) --*o.level;
 replace:             else if (*o.level > k) (void)o;
 
 gate: The level taken from the name when the bindings say otherwise
-file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
-find:             if (fed.size() == 1 && fed[0] != *level) {
-replace:             if (false && fed.size() == 1 && fed[0] != *level) {
+file: src/mapping/ofxManifoldOwners.h
+find:         if (fed.size() == 1 && fed[0] != *level) {
+replace:         if (false && fed.size() == 1 && fed[0] != *level) {
 
 gate: Remove level reads the names again
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
 find:         if (ownerLevel(t) == std::optional<LevelID>(gone)) {
-replace:         if (ownerOf(t) != InvalidNode && ownLevel(manifold_.node(ownerOf(t)).name, mapping().targetName(t)) == static_cast<int>(gone) + 1) {
+replace:         if (ownerOf(t) != InvalidNode && levelNamedIn(manifold_.node(ownerOf(t)).name, mapping().targetName(t)) == static_cast<int>(gone) + 1) {
 
 gate: A rig works out every output's owner again
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
@@ -3796,4 +3796,87 @@ replace:                 (void)at;
 gate: Deleting a node finds its outputs by name
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
 find:             if (ownerOf(t) == id) owned.back().push_back(mapping().targetName(t));
-replace:             if (owns(manifold_.node(id).name, mapping().targetName(t))) owned.back().push_back(mapping().targetName(t));
+replace:             if (outputNamedFor(manifold_.node(id).name, mapping().targetName(t))) owned.back().push_back(mapping().targetName(t));
+
+# ---- 3B-6i-2: the outputs file records owners, when it must ----
+
+gate: Version 4 written always
+file: src/io/ofxManifoldSerialize3D.h
+find:     const bool withOwners = !ownersFollowNames(m, map);
+replace:     const bool withOwners = true;
+
+gate: Version 4 never written
+file: src/io/ofxManifoldSerialize3D.h
+find:     const bool withOwners = !ownersFollowNames(m, map);
+replace:     const bool withOwners = false;
+
+gate: An owner's level lost in the file
+file: src/io/ofxManifoldSerialize.h
+find:             if (ow.level) o << ", \"level\": " << *ow.level;
+replace:             (void)ow;
+
+gate: Owners worked out from names even in version 4
+file: src/io/ofxManifoldSerialize3D.h
+find:         const OutputOwner o = fromFile
+replace:         const OutputOwner o = false
+
+gate: An unknown owner node accepted
+file: src/io/ofxManifoldSerialize.h
+find:     if (node == InvalidNode) {\n        error = "owner of output " + output + " names an unknown node: "
+replace:     if (false) {\n        error = "owner of output " + output + " names an unknown node: "
+nl: yes
+
+gate: A rig written as version 4, the version that carries owners
+file: src/io/ofxManifoldSerialize.h
+find:     o << "  \"version\": 3,\n";
+replace:     o << "  \"version\": 4,\n";
+
+gate: A fractional owner level accepted
+file: src/io/ofxManifoldSerialize.h
+find:             || lv.asNumber() != std::floor(lv.asNumber())) {
+replace:             || false) {
+
+gate: A negative owner level accepted
+file: src/io/ofxManifoldSerialize.h
+find:         if (!lv.isNumber() || lv.asNumber() < 0
+replace:         if (!lv.isNumber() || false
+
+gate: An owner level the map does not have accepted
+file: src/io/ofxManifoldSerialize.h
+find:         if (lv.asNumber() >= static_cast<double>(in.levels)) {
+replace:         if (false) {
+
+gate: An owner that is not an object accepted
+file: src/io/ofxManifoldSerialize.h
+find:     if (!ow.isObject()) {
+replace:     if (false) {
+
+gate: An owner accepted before version 4
+file: src/io/ofxManifoldSerialize.h
+find:     if (version < 4) {
+replace:     if (false) {
+
+gate: Version 5 of the outputs file accepted
+file: src/io/ofxManifoldSerialize.h
+find:     if (version < 1 || version > 4) {
+replace:     if (version < 1 || version > 5) {
+
+gate: A rig file marked version 4 accepted
+file: src/io/ofxManifoldSerialize.h
+find:     if (root.has("kind") && version != 3) {
+replace:     if (false) {
+
+gate: The saver ignores an owner that differs only in level
+file: src/mapping/ofxManifoldOwners.h
+find:         if (have.node != want.node || have.level != want.level) return false;
+replace:         if (have.node != want.node) return false;
+
+gate: The saver ignores an owner that differs only in node
+file: src/mapping/ofxManifoldOwners.h
+find:         if (have.node != want.node || have.level != want.level) return false;
+replace:         if (have.level != want.level) return false;
+
+gate: Opening a map in the editor works the owners out again
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     // map's owners are kept as given: loadMap3D filled them (3B-6i-2)
+replace:     for (TargetID t = 0; t < mapping().targetCount(); ++t) { const OutputOwner o = ownerFromNames(manifold_, map_, t); map_.setOwner(t, o.node, o.level); }

@@ -435,9 +435,10 @@ public:
     void refreshTopology() { topology_ = manifold_.validate(); }
 
 private:
-    // Work out, from names, who owns each of these outputs and on what level
-    // (the only place that does): used when a map is opened, for the built-in
-    // maps, and for outputs a rig adds. Never for one already recorded.
+    // Work out, from names (ownerFromNames, mapping/ofxManifoldOwners.h), who
+    // owns each of these outputs and on what level: used for the built-in
+    // maps and for outputs a rig adds. A map opened from a file comes with its
+    // owners (loadMap3D); never used for one already recorded.
     void deriveOwners(const std::vector<TargetID>& which);
 
     // A node's own output on a level: the one recorded; if several, the one

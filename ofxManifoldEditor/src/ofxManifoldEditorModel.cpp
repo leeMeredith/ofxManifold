@@ -1,6 +1,7 @@
 #include "ofxManifoldEditorModel.h"
 
 #include "authoring/ofxManifoldRing.h"
+#include "mapping/ofxManifoldOwners.h"
 #include "mapping/ofxManifoldRig.h"
 
 #include <glm/geometric.hpp>
@@ -53,35 +54,6 @@ std::string levelOutput(const std::string& nm, LevelID k) {
     return k == 0 ? nm : nm + "-" + std::to_string(k + 1);
 }
 
-// Is `out` node nm's own output: nm, or nm-<digits>, maybe with _<digits>
-// added to keep it unique?
-bool owns(const std::string& nm, const std::string& out) {
-    if (out == nm) return true;
-    if (out.size() <= nm.size() + 1 || out.compare(0, nm.size(), nm) != 0
-        || out[nm.size()] != '-') {
-        return false;
-    }
-    std::size_t i = nm.size() + 1;
-    auto digits = [&]() {
-        const std::size_t from = i;
-        while (i < out.size() && out[i] >= '0' && out[i] <= '9') ++i;
-        return i > from;
-    };
-    if (!digits()) return false;
-    if (i == out.size()) return true;
-    if (out[i] != '_') return false;
-    ++i;
-    return digits() && i == out.size();
-}
-
-// The 1-based level an own output of node nm is named for: nm alone is
-// level 1, nm-<level> (maybe with _<digits>) is that level. Only for an out
-// that owns(nm, out) says is nm's.
-int ownLevel(const std::string& nm, const std::string& out) {
-    if (out == nm) return 1;
-    return std::atoi(out.c_str() + nm.size() + 1);
-}
-
 // Does an after-fed derived output take target t as a source?
 bool feedsDerived(const Mapping& mp, TargetID t) {
     for (const Aggregator& ag : mp.aggregators()) {
@@ -112,60 +84,15 @@ std::optional<LevelID> Model::ownerLevel(TargetID output) const {
     return map_.owner(output).level;
 }
 
-// The ONE place an output's owner is worked out from names (3B-6i-1): for a
-// map just opened, a built-in map, and the outputs a rig adds. Everything
-// else reads and keeps the record in Map3D.
-//
-// Node: the node of that exact name, else the first node it is named after.
-// Level: the level the name says, if there is one -- unless the node feeds
-// the output on exactly one OTHER level and, on the level the name says, feeds
-// a different output of its own: then the name is out of date (a level went in
-// below it) and the level it is fed on wins. If the name's level is not there,
-// the one level the node feeds it on, if there is exactly one; else none.
+// The ONE call that works an output's owner out from names (3B-6i-1): for a
+// map just opened as a Mapping, a built-in map, and the outputs a rig adds.
+// The rule itself is ownerFromNames (mapping/ofxManifoldOwners.h), shared with
+// the saver (3B-6i-2). Everything else reads and keeps the record in Map3D.
 void Model::deriveOwners(const std::vector<TargetID>& which) {
-    const Mapping& room = mapping();
     for (TargetID t : which) {
-        if (t >= room.targetCount()) continue;
-        const std::string& nm = room.targetName(t);
-        NodeID node = manifold_.findNode(nm);
-        for (NodeID n = 0; node == InvalidNode && n < manifold_.nodeCount(); ++n) {
-            if (owns(manifold_.node(n).name, nm)) node = n;
-        }
-        if (node == InvalidNode) {
-            map_.setOwner(t, std::nullopt, std::nullopt);
-            continue;
-        }
-        const std::string& who = manifold_.node(node).name;
-        std::vector<LevelID> fed;
-        for (LevelID k = 0; k < map_.count(); ++k) {
-            const Mapping& lv = map_.level(k);
-            for (std::size_t i = 0; i < lv.linkCount(node); ++i) {
-                const Link& l = lv.link(node, i);
-                if (l.kind == DestKind::Output && l.id == t) {
-                    fed.push_back(k);
-                    break;
-                }
-            }
-        }
-        const int say = ownLevel(who, nm) - 1;
-        std::optional<LevelID> level;
-        if (say >= 0 && static_cast<LevelID>(say) < map_.count()) {
-            level = static_cast<LevelID>(say);
-            if (fed.size() == 1 && fed[0] != *level) {
-                const Mapping& here = map_.level(*level);
-                for (std::size_t i = 0; i < here.linkCount(node); ++i) {
-                    const Link& l = here.link(node, i);
-                    if (l.kind == DestKind::Output && l.id != t
-                        && owns(who, room.targetName(l.id))) {
-                        level = fed[0];
-                        break;
-                    }
-                }
-            }
-        } else if (fed.size() == 1) {
-            level = fed[0];
-        }
-        map_.setOwner(t, node, level);
+        if (t >= mapping().targetCount()) continue;
+        const OutputOwner o = ownerFromNames(manifold_, map_, t);
+        map_.setOwner(t, o.node, o.level);
     }
 }
 
@@ -387,6 +314,12 @@ void Model::adopt(Manifold2D m, Mapping mp) {
     std::vector<Mapping> routing;
     routing.push_back(std::move(mp));
     one.adopt(Levels(), std::move(routing));   // one level always agrees
+    // A Mapping has no owners: work them out from names. The one path that
+    // does; a Map3D comes with its owners (loadMap3D fills them).
+    for (TargetID t = 0; t < one.level(0).targetCount(); ++t) {
+        const OutputOwner o = ownerFromNames(m, one, t);
+        one.setOwner(t, o.node, o.level);
+    }
     adopt(std::move(m), std::move(one));
 }
 
@@ -394,9 +327,7 @@ void Model::adopt(Manifold2D m, Map3D map) {
     manifold_ = std::move(m);
     map_ = std::move(map);
     level_ = 0;
-    std::vector<TargetID> all;   // a file records no owner: work every one out
-    for (TargetID t = 0; t < mapping().targetCount(); ++t) all.push_back(t);
-    deriveOwners(all);
+    // map's owners are kept as given: loadMap3D filled them (3B-6i-2)
     currentValue_ = map_.valueSet().empty() ? NoValue : 0;
     selectOnlyOutput(InvalidTarget);
     settleCurrentOutput();

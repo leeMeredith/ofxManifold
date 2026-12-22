@@ -1,0 +1,44 @@
+{
+  "version": 4,
+  "outputs": [
+    {
+      "name": "n0",
+      "channel": 0,
+      "trim": 1,
+      "owner": {
+        "node": "n0",
+        "level": 1
+      }
+    },
+    {
+      "name": "n1",
+      "channel": 1,
+      "trim": 1,
+      "owner": {
+        "node": "n2",
+        "level": 0
+      }
+    },
+    {
+      "name": "x",
+      "channel": 2,
+      "trim": 1,
+      "owner": {
+        "node": "n3"
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "node": "n0",
+      "target": "n0",
+      "weight": 1
+    },
+    {
+      "node": "n1",
+      "target": "n1",
+      "weight": 1
+    }
+  ],
+  "aggregators": []
+}

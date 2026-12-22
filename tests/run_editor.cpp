@@ -433,6 +433,19 @@ int main(int argc, char** argv) {
                     std::filesystem::copy_options::overwrite_existing);
                 op = [](Model&) { return Result{}; };
             }
+            else if (lastOp == "fixturepair") {
+                // A pair of files written elsewhere (version 3, no owners),
+                // copied as they are from tests/fixtures; model untouched.
+                std::string from, nm; in >> from >> nm;
+                const FilePair p = pairFor(kScratch + nm);
+                std::filesystem::copy_file(
+                    "tests/fixtures/" + from + ".json", p.map,
+                    std::filesystem::copy_options::overwrite_existing);
+                std::filesystem::copy_file(
+                    "tests/fixtures/" + from + "-outputs.json", p.outputs,
+                    std::filesystem::copy_options::overwrite_existing);
+                op = [](Model&) { return Result{}; };
+            }
             else if (lastOp == "legacypair" || lastOp == "maponly"
                      || lastOp == "badoutputs") {
                 // Files written some other way than savePair: as an earlier

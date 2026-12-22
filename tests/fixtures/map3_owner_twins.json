@@ -1,0 +1,33 @@
+{
+  "version": 3,
+  "space": "normalized",
+  "nodes": [
+    {
+      "id": "n0",
+      "position": [
+        0.2,
+        0.2
+      ],
+      "weight": 1.0
+    }
+  ],
+  "regions": [],
+  "values": [],
+  "levels": [
+    {
+      "base": -0.25,
+      "heights": [],
+      "values": []
+    },
+    {
+      "base": 0.0,
+      "heights": [],
+      "values": []
+    },
+    {
+      "base": 0.25,
+      "heights": [],
+      "values": []
+    }
+  ]
+}

@@ -19,10 +19,13 @@
 
 #include "ofxManifoldJSON.h"
 #include "../core/ofxManifold2D.h"
+#include "../mapping/ofxManifoldMap3D.h"
 #include "../mapping/ofxManifoldMapping.h"
 #include "../sources/ofxManifoldTrajectory.h"
 
+#include <cmath>
 #include <cstddef>
+#include <optional>
 #include <sstream>
 #include <string>
 
@@ -286,7 +289,10 @@ inline bool mappingNeedsV3(const Mapping& mp) {
     return false;
 }
 
-inline std::string saveMappingV2(const Mapping& mp, const Manifold2D& m);
+// `owners` (3B-6i-2) is null for every file but an outputs file of version 4,
+// which is written only when it is not null.
+inline std::string saveMappingV2(const Mapping& mp, const Manifold2D& m,
+                                 const std::vector<OutputOwner>* owners = nullptr);
 
 inline std::string saveMapping(const Mapping& mp, const Manifold2D& m) {
     if (mappingNeedsV2(mp, m)) return saveMappingV2(mp, m);
@@ -334,12 +340,26 @@ inline std::string saveMapping(const Mapping& mp, const Manifold2D& m) {
 
 namespace detail {
 
-inline void writeOutputs(std::ostringstream& o, const Mapping& mp) {
+// `owners` and `floor` are given only for version 4 (3B-6i-2): then an output
+// with an owner node carries it, by the node's name, and its level, if it has
+// one, by position (0 is the first). One with no owner node has no field.
+inline void writeOutputs(std::ostringstream& o, const Mapping& mp,
+                         const std::vector<OutputOwner>* owners = nullptr,
+                         const Manifold2D* floor = nullptr) {
     o << "  \"outputs\": [\n";
     for (TargetID t = 0; t < mp.targetCount(); ++t) {
         o << "    { \"name\": " << json::quote(mp.targetName(t))
           << ", \"channel\": " << mp.targetChannel(t)
-          << ", \"trim\": " << json::number(mp.targetTrim(t)) << " }";
+          << ", \"trim\": " << json::number(mp.targetTrim(t));
+        if (owners && floor && t < owners->size() && (*owners)[t].node
+            && *(*owners)[t].node < floor->nodeCount()) {
+            const OutputOwner& ow = (*owners)[t];
+            o << ", \"owner\": { \"node\": "
+              << json::quote(floor->node(*ow.node).name);
+            if (ow.level) o << ", \"level\": " << *ow.level;
+            o << " }";
+        }
+        o << " }";
         if (t + 1 < mp.targetCount()) o << ",";
         o << "\n";
     }
@@ -397,11 +417,13 @@ inline void writeAggregators(std::ostringstream& o, const Mapping& mp,
 // aggregator sources as objects carrying their weights. Version 3 is the same
 // with output-fed sources; which one is written is decided here, so a file
 // that does not need 3 is still byte-identical to what version 2 wrote.
-inline std::string saveMappingV2(const Mapping& mp, const Manifold2D& m) {
+inline std::string saveMappingV2(const Mapping& mp, const Manifold2D& m,
+                                 const std::vector<OutputOwner>* owners) {
     std::ostringstream o;
     o << "{\n";
-    o << "  \"version\": " << (mappingNeedsV3(mp) ? 3 : 2) << ",\n";
-    detail::writeOutputs(o, mp);
+    o << "  \"version\": "
+      << (owners ? 4 : mappingNeedsV3(mp) ? 3 : 2) << ",\n";
+    detail::writeOutputs(o, mp, owners, &m);
     o << ",\n";
 
     o << "  \"bindings\": [\n";
@@ -433,8 +455,65 @@ namespace detail {
 
 // Outputs declared up front (version 2 and later), in order, with channel and
 // trim. Shared by maps' outputs files and rig files.
-inline bool readOutputs(const json::Value& root, Mapping& built,
-                        std::string& error) {
+//
+// Owners (version 4, 3B-6i-2): each output's "owner" is checked in full and
+// kept in `owners`, one entry per output in order, when `owners` is given. It
+// is checked in a file of any version, so an owner before version 4 is
+// refused rather than dropped. `floor` names the nodes it may point to, and
+// `levels` is how many levels the map has.
+struct OwnersIn {
+    const Manifold2D*         floor;
+    std::size_t               levels;
+    std::vector<OutputOwner>* out;     // null: check, keep nothing
+};
+
+inline bool readOwner(const json::Value& ov, const std::string& output,
+                      int version, const OwnersIn& in, OutputOwner& owner,
+                      std::string& error) {
+    if (!ov.has("owner")) return true;
+    if (version < 4) {
+        error = "an owner (output " + output + ") needs version 4";
+        return false;
+    }
+    const json::Value& ow = ov["owner"];
+    if (!ow.isObject()) {
+        error = "owner of output " + output + " is not an object";
+        return false;
+    }
+    if (!ow["node"].isString()) {
+        error = "owner of output " + output + " needs a string node";
+        return false;
+    }
+    const NodeID node = in.floor ? in.floor->findNode(ow["node"].asString())
+                                 : InvalidNode;   // a rig has no nodes
+    if (node == InvalidNode) {
+        error = "owner of output " + output + " names an unknown node: "
+              + ow["node"].asString();
+        return false;
+    }
+    owner.node = node;
+    if (ow.has("level")) {
+        const json::Value& lv = ow["level"];
+        if (!lv.isNumber() || lv.asNumber() < 0
+            || lv.asNumber() != std::floor(lv.asNumber())) {
+            error = "owner of output " + output
+                  + ": level is not a whole number of 0 or more";
+            return false;
+        }
+        if (lv.asNumber() >= static_cast<double>(in.levels)) {
+            error = "owner of output " + output + " on level "
+                  + std::to_string(static_cast<long long>(lv.asNumber()))
+                  + ", but the map has " + std::to_string(in.levels)
+                  + " levels";
+            return false;
+        }
+        owner.level = static_cast<LevelID>(lv.asNumber());
+    }
+    return true;
+}
+
+inline bool readOutputs(const json::Value& root, Mapping& built, int version,
+                        const OwnersIn& in, std::string& error) {
     if (!root.has("outputs")) return true;
     if (!root["outputs"].isArray()) {
         error = "outputs is not an array";
@@ -456,10 +535,17 @@ inline bool readOutputs(const json::Value& root, Mapping& built,
             error = "negative channel for output " + nm;
             return false;
         }
-        if (built.addOutput(nm, ch, tr) == InvalidTarget) {
+        OutputOwner owner;
+        if (!readOwner(ov, nm, version, in, owner, error)) return false;
+        const TargetID id = built.addOutput(nm, ch, tr);
+        if (id == InvalidTarget) {
             error = "duplicate channel " + std::to_string(ch)
                   + " for output " + nm;
             return false;
+        }
+        if (in.out) {
+            if (in.out->size() <= id) in.out->resize(id + 1);
+            (*in.out)[id] = owner;
         }
     }
     return true;
@@ -572,9 +658,16 @@ namespace detail {
 // than silently put on the only level there is: that file belongs to a 3D map.
 inline bool readMappingLevels(const json::Value& root, int version,
                               const Manifold2D& m, std::vector<Mapping>& levels,
-                              bool threeD, std::string& error) {
-    // Version 2 and later declare outputs up front, in order.
-    if (version >= 2 && !readOutputs(root, levels[0], error)) return false;
+                              bool threeD, std::vector<OutputOwner>* owners,
+                              std::string& error) {
+    // Version 2 and later declare outputs up front, in order. Version 4 adds
+    // each output's owner, checked against this floor plan and these levels;
+    // `owners` keeps them, or is null when the caller has no use for them.
+    if (version >= 2
+        && !readOutputs(root, levels[0], version,
+                        OwnersIn{&m, levels.size(), owners}, error)) {
+        return false;
+    }
     for (std::size_t k = 1; k < levels.size(); ++k) levels[k] = levels[0];
 
     if (root.has("bindings")) {
@@ -679,7 +772,7 @@ inline bool readMappingHeader(const json::Value& root, int& version,
         return false;
     }
     version = static_cast<int>(root["version"].asNumber());
-    if (version < 1 || version > 3) {
+    if (version < 1 || version > 4) {
         error = "missing or unsupported version " + std::to_string(version);
         return false;
     }
@@ -688,6 +781,10 @@ inline bool readMappingHeader(const json::Value& root, int& version,
     // this reader does not understand, refused rather than half-read.
     if (root.has("kind") && root["kind"].asString() != "rig") {
         error = "unknown file kind: " + root["kind"].asString();
+        return false;
+    }
+    if (root.has("kind") && version != 3) {
+        error = "a rig is version 3, not " + std::to_string(version);
         return false;
     }
     return true;
@@ -707,7 +804,8 @@ inline LoadResult loadMapping(const std::string& text, const Manifold2D& m,
     int version = 0;
     if (!detail::readMappingHeader(pr.value, version, res.error)) return res;
     std::vector<Mapping> one(1);
-    if (!detail::readMappingLevels(pr.value, version, m, one, false,
+    // A Mapping has no owners: a version 4 file's are checked, then dropped.
+    if (!detail::readMappingLevels(pr.value, version, m, one, false, nullptr,
                                    res.error)) {
         return res;
     }
@@ -764,7 +862,11 @@ inline LoadResult loadRig(const std::string& text, Mapping& out) {
         return res;
     }
     Mapping built;
-    if (!detail::readOutputs(root, built, res.error)) return res;
+    // A rig carries no owners: version 3 refuses an "owner" field outright.
+    if (!detail::readOutputs(root, built, version, detail::OwnersIn{nullptr, 0, nullptr},
+                             res.error)) {
+        return res;
+    }
     if (!detail::readAggregators(root, version, nullptr, built, res.error)) {
         return res;
     }

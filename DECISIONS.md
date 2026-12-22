@@ -1914,3 +1914,39 @@ Mac and fixed in the next slice.
 mutation gates; `ofApp.cpp` from 1,402 lines to 652, and from 1,260 before round
 1. The logic headers never reach openFrameworks; only `ofxManifoldEditorViews.h`
 does.
+
+## D-025 — Version 4 of the outputs file: each output's owner, when it must be written (3B-6i-2)
+
+**What it is.** Every output records which node and level it belongs to (3B-6i-1,
+in memory). Version 4 of the outputs file carries that record: an output with an
+owner has `"owner": { "node": "n3", "level": 1 }`, the node by name, the level by
+position from 0, left out when the owner has none; an output with no owner has no
+field. The file is version 3's form, one level or several. In version 4 the file
+is the whole truth: opening it reads every owner from it and works nothing out
+from names. The map file and rig files do not change; a rig stays at exactly
+version 3 and never carries owners.
+
+**Why only when needed.** The saver asks one question: does every output's
+recorded owner equal what its name and bindings give (`ownerFromNames`, in
+`mapping/ofxManifoldOwners.h`, the one copy of the rule, shared with the
+editor)? If so, the file is written exactly as before, byte for byte, and
+opening works the owners out the same way, so nothing is lost. Only a map whose
+owners differ -- an output made by hand beside a node of its name, an output
+named for no node but owned by one, a level inserted below, a deliberate change
+-- is written as version 4. Every file anyone has stays valid, and most new ones
+stay readable by older programs.
+
+**Older readers refuse it.** An outputs file of version 4 is refused by every
+earlier reader, plainly, by its version; dropping the owners silently would
+reopen the map with different owners. That is the same bargain as versions 2
+and 3. Version 5 and above, an "owner" in a file older than version 4, an owner
+that is not an object or has no string node, a node the floor plan lacks, a
+level that is not a whole number of 0 or more or that the map does not have,
+and a rig marked version 4, are each refused, with nothing half-read. The 2D
+reader opens a one-level version 4 file, checks its owners, and drops them.
+Reopening in the editor keeps what was saved (so a save and reopen no longer
+re-derives owners the editor had set by hand).
+
+**Pattern.** A recorded fact is written only when it cannot be recomputed;
+what can be recomputed stays unwritten, so the format changes only for the maps
+that need it.

@@ -28,6 +28,7 @@ import reference_grids as G       # noqa: E402  snapping, independently
 import reference_regions as R     # noqa: E402  region validity, independently
 import reference_levels as LV     # noqa: E402  3B-5d: shaped maps, checked there
 import overlap_oracle as OO       # noqa: E402  3B-6c-2b: who shares area
+from reference_outputs import write_fixture  # noqa: E402  fixtures, in its own words
 
 
 def fmt(x):
@@ -2305,6 +2306,7 @@ class Script:
         self.out, self.ed = out, Editor()
         self.past, self.future, self.limit = [], [], limit
         self.disk = {}           # base name -> (snapshot, outputs state)
+        self.disk_owners = {}    # base name -> owners a version 4 file holds
         self.rigs = {}           # base name -> rig
         self.grid = grid or G.Free()
         self.sel, self.ordered = [], True
@@ -2371,6 +2373,7 @@ class Script:
             "savepair": lambda: self.save_pair(args[0]),
             "openpair": lambda: self.open_pair(args[0]),
             "fixture":  lambda: self.fixture(args[0], args[1]),
+            "fixturepair": lambda: self.fixture_pair(args[0], args[1], args[2]),
             "legacypair": lambda: self.write_as(args[0], "legacy"),
             "maponly":  lambda: self.write_as(args[0], None),
             "badoutputs": lambda: self.write_as(args[0], "bad"),
@@ -2463,7 +2466,7 @@ class Script:
             argtxt = f" {args[0]}"
         elif op == "move":
             argtxt = f" {args[0]} {fmt(args[1][0])} {fmt(args[1][1])}"
-        elif op == "fixture":
+        elif op in ("fixture", "fixturepair"):
             argtxt = f" {args[0]} {args[1]}"
         self.out.append(f"DO {op}{argtxt}")
         self.out.append(f'EXPECT {res[0]} {res[1]} "{res[2]}"')
@@ -2560,6 +2563,13 @@ class Script:
     def save_pair(self, chosen):
         b = self.base(chosen)
         self.disk[b] = (self.ed.snapshot(), "ok")
+        # 3B-6i-2: owners go into the file only when they are not what names
+        # and bindings give (then it is version 4, whole truth); else the
+        # file holds none and opening works them out.
+        rec = {o[0]: tuple(self.ed.rec.get(o[0], (None, None)))
+               for o in self.ed.outputs}
+        differs = any(rec[o] != self.ed.derive_owner(o) for o in rec)
+        self.disk_owners[b] = rec if differs else None
         return (0, 0, f"saved {b}.json and {b}-outputs.json")
 
     def write_as(self, chosen, outputs):
@@ -2567,6 +2577,7 @@ class Script:
         with no outputs file (None), or with an outputs file that is
         refused ("bad")."""
         self.disk[self.base(chosen)] = (self.ed.snapshot(flat=True), outputs)
+        self.disk_owners.pop(self.base(chosen), None)
         return (0, 0, "")
 
     def open_pair(self, chosen):
@@ -2576,6 +2587,8 @@ class Script:
         snap, outs = self.disk[b]
         good = outs in ("ok", "legacy")
         self.ed.restore(snap, good)
+        if good and self.disk_owners.get(b):
+            self.ed.rec = dict(self.disk_owners[b])    # a version 4 file
         e = self.ed
         pl = lambda k, one, many: f"{k} {one if k == 1 else many}"
         msg = (f"opened {b}: {pl(len(e.nodes), 'node', 'nodes')}, "
@@ -2604,6 +2617,16 @@ class Script:
         regions = [tuple(r) for r in doc["regions"]]
         self.disk[self.base(chosen)] = (
             (nodes, regions) + tuple(snap[2:]), None)
+        self.disk_owners.pop(self.base(chosen), None)
+        return (0, 0, "")
+
+    def fixture_pair(self, name: str, chosen: str, snap: tuple) -> tuple:
+        """A pair of files from tests/fixtures (name.json and
+        name-outputs.json, version 3 and no owners), put on the disk as
+        <chosen>. `snap` is the snapshot opening it must give: the model
+        the same steps made, kept by the script that wrote the files."""
+        self.disk[self.base(chosen)] = (snap, "ok")
+        self.disk_owners.pop(self.base(chosen), None)
         return (0, 0, "")
 
     def overlaps(self):
@@ -5001,21 +5024,59 @@ def build_owners(out):
     t.owners()
     t.end()
 
-    t = Script(out, "owners_same_node_and_level",
-               "3B-6i-1: two outputs the same node's on the same level (a "
-               "file's names allow it): the one it feeds there is its own; "
-               "if it feeds neither, the lower-numbered. c shows which")
-    t.do("place", (0.2, 0.2))
-    t.do("newlevel", 1)
-    t.do("golevel", 0)
-    t.do("newlevel", 0)
-    t.do("golevel", 1)
-    t.select("n0"); t.do("silence")
-    t.do("golevel", 2)
-    t.do("silence")
+    # The same map, made the same way (steps), twice: once saved and opened
+    # (3B-6i-2: it keeps its owners, since they are not what the names say),
+    # once as a version 3 pair written the old way, which has no owners: the
+    # names give them, and the choice between twins is tested on that.
+    def twin_steps(t: "Script") -> None:
+        t.do("place", (0.2, 0.2))
+        t.do("newlevel", 1)
+        t.do("golevel", 0)
+        t.do("newlevel", 0)
+        t.do("golevel", 1)
+        t.select("n0"); t.do("silence")
+        t.do("golevel", 2)
+        t.do("silence")
+
+    t = Script(out, "owners_twins_survive_save_and_reopen",
+               "3B-6i-2: three levels made by two insertions, n0 silent on "
+               "two of them, saved and opened again: the owners it had "
+               "(n0 on level 2, n0-2 on 3, n0-1 on 1) are not what the "
+               "names say, so the file is version 4 and keeps them")
+    twin_steps(t)
     t.do("savepair", "twins")
     t.do("empty")
     t.do("openpair", "twins")
+    t.owners()
+    t.end()
+
+    # The pair a version 3 writer would have made, from a model made by the
+    # same steps: written here, not by the C++.
+    src = Script([], "twins_source", "")
+    twin_steps(src)
+    twin_map = {
+        "version": 3, "space": "normalized",
+        "nodes": [{"id": "n0", "position": [0.2, 0.2], "weight": 1.0}],
+        "regions": [], "values": [],
+        "levels": [{"base": b, "heights": [], "values": []}
+                   for b in (-0.25, 0.0, 0.25)]}
+    twin_outs = {
+        "version": 3,
+        "outputs": [{"name": o[0], "channel": o[1],
+                     "trim": o[2]} for o in src.ed.outputs],
+        "bindings": [{"node": "n0", "target": "n0-1", "weight": 1.0}],
+        "aggregators": []}
+    write_fixture("map3_owner_twins.json", twin_map)
+    write_fixture("map3_owner_twins-outputs.json", twin_outs)
+
+    t = Script(out, "owners_same_node_and_level",
+               "3B-6i-1: two outputs the same node's on the same level (a "
+               "file's names allow it): the one it feeds there is its own; "
+               "if it feeds neither, the lower-numbered. c shows which. "
+               "Since 3B-6i-2 a saved map keeps its owners, so the twins "
+               "come from a version 3 pair, which has none")
+    t.do("fixturepair", "map3_owner_twins", "twins_v3", src.ed.snapshot())
+    t.do("openpair", "twins_v3")
     t.owners()
     t.select("n0")
     t.do("clear")

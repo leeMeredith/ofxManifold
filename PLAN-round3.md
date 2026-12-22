@@ -3984,3 +3984,31 @@ outputs of one node and level: the one it feeds there, else the lowest number
 moveLevel cannot re-order levels, so owners need no permuting there. 15 new
 mutation gates, 712 in all; 7 gate anchors updated. Report:
 docs/briefs/2026-12-22-3B-6i-1-build-report.md.
+
+### 3B-6i-2 done, 2026-12-22
+
+The outputs file records owners, when it must. saveMapping3D writes version 4
+only if some output's recorded owner differs from ownerFromNames (the rule,
+moved unchanged from Model into mapping/ofxManifoldOwners.h; Model calls it);
+otherwise the bytes are what they were. Version 4 is version 3's form with
+"owner": { "node", "level" } per owned output, level by position from 0 and left
+out when none. loadMap3D fills owners itself (version 4 from the file, older by
+the rule); Model::adopt of a Map3D keeps them, adopt of a Mapping derives them.
+loadMapping (2D) reads, checks and drops them. Rigs stay at version 3. Refused:
+an owner before version 4, not an object, no string node, unknown node, a level
+that is not a whole number of 0 or more or that the map lacks, version 5, and a
+rig at version 4. Two existing expectations moved, with Lee's approval: the
+fixture bad_out_future_version went from version 4 to 5 (the vector is
+unchanged), and the editor script owners_same_node_and_level, which saved and
+reopened to make twin outputs, now opens a version 3 fixture pair for that
+(a saved map keeps its owners; the save and reopen is the new script
+owners_twins_survive_save_and_reopen). 16 new mutation gates, 728 in all; 6
+gate anchors updated. Report: docs/briefs/2026-12-22-3B-6i-2-build-report.md.
+
+### 3B-6a: level numbers in names, agreed 2026-12-22
+
+Lee's idea. This replaces "A level inserted below does not rename outputs" in "3B-6i decided".
+
+- **Until a map has been saved, opened from a file, or used with a rig**, nothing outside can rely on its names, so the numbers always match the levels: N between two levels makes the new one front-2 and the old front-2 becomes front-3; N under level 1 makes the new lowest one plain front and the rest move up; removing a level closes the gap.
+- **After that**, names stay when levels change, since a rig or a receiver may use them, and the message says so. T renumbers them all to match the levels when Lee chooses, says how many changed, and undo restores them.
+- **Names given by hand** never change either way.

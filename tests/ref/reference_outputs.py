@@ -668,9 +668,10 @@ def build():
              "bindings": [{"node": "n0", "kind": "silence", "target": "a",
                            "weight": 1.0}]}, "silence"),
         # A version newer than this reader knows. It was 3 until version 3
-        # existed (round 3A); the vector is unchanged, the fixture moved on.
+        # existed (round 3A), then 4 until version 4 existed (3B-6i-2); the
+        # vector is unchanged, the fixture moved on.
         "bad_out_future_version.json": (
-            {"version": 4, "bindings": []}, "version"),
+            {"version": 5, "bindings": []}, "version"),
     }
     out.append("# refused, each for its OWN reason (D-007). 'layer' is refused")
     out.append("# as a kind until layers exist -- reserved, not accepted and")

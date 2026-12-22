@@ -868,3 +868,84 @@ REFUSE3 map3_forest__bad3_level_v2-outputs ANALYTIC map3_forest.json bad3_level_
 REFUSE2D refuse2d_mapfile ANALYTIC MAP map3_forest.json loadMap3D
 REFUSE2D refuse2d_outputs ANALYTIC OUTPUTS map3_forest-outputs.json loadMap3D
 REFUSE2D refuse2d_touching ANALYTIC MAP map3_touching.json loadMap3D
+
+#--------------------------------------------------------------------
+# 3B-6i-2: THE OUTPUTS FILE RECORDS OWNERS, WHEN IT MUST
+#
+# SAVE4 saves a map built by operations and compares the outputs
+# file BYTE FOR BYTE with the one written here (FILE), or with the
+# 2D saver's (PLAIN, one level, nothing to record). Then it opens
+# what it wrote: the same owners, the same bytes saved again.
+# OWNFILE opens a pair and checks each owner (output>node@level,
+# level from 0, - for none). LOAD2D opens an outputs file as a 2D
+# mapping: version 4 is read, checked, and its owners dropped.
+#--------------------------------------------------------------------
+# one level: n1's owner is not node 1 and x, named for no node, belongs to node 3 with no level: version 4, the level left out
+MAP3 own4_one NODES square OPS OUT n0 0 1 ; OUT n1 1 1 ; OUT x 2 1 ; BIND 0 0 n0 1 ; BIND 0 1 n1 1 ; OWNER n0 0 0 ; OWNER n1 2 0 ; OWNER x 3 -
+SAVE4 save4_own4_one ANALYTIC own4_one VERSION 4 FILE map3_own4_one-outputs.json
+OWNFILE ownfile_own4_one ANALYTIC map3_own4_one.json map3_own4_one-outputs.json EXPECT n0>0@0 n1>2@0 x>3@-
+# two levels: n1 owned by node 3 on level 1, x (no node's name) by node 2 on level 0
+MAP3 own4_several NODES square OPS OUT n0 0 1 ; OUT n0-2 1 1 ; OUT n1 2 1 ; OUT x 3 1 ; BIND 0 0 n0 1 ; COPY 0 1 =1 =1 ; CLEAR 1 0 ; BIND 1 0 n0-2 1 ; BIND 1 1 n1 1 ; OWNER n0 0 0 ; OWNER n0-2 0 1 ; OWNER n1 3 1 ; OWNER x 2 0
+SAVE4 save4_own4_several ANALYTIC own4_several VERSION 4 FILE map3_own4_several-outputs.json
+OWNFILE ownfile_own4_several ANALYTIC map3_own4_several.json map3_own4_several-outputs.json EXPECT n0>0@0 n0-2>0@1 n1>3@1 x>2@0
+# two levels: n0's owner differs from the names only by its level (node 0, level 1; the names say level 0): version 4 all the same
+MAP3 own4_level_only NODES square OPS OUT n0 0 1 ; OUT n1 1 1 ; BIND 0 0 n0 1 ; BIND 0 1 n1 1 ; COPY 0 1 =1 =1 ; OWNER n0 0 1 ; OWNER n1 1 0
+SAVE4 save4_own4_level_only ANALYTIC own4_level_only VERSION 4 FILE map3_own4_level_only-outputs.json
+OWNFILE ownfile_own4_level_only ANALYTIC map3_own4_level_only.json map3_own4_level_only-outputs.json EXPECT n0>0@1 n1>1@0
+# n0-2_2 is node 0's, kept unique with _2, named for level 2 (position 1): the names alone give it, so a version 3 file
+MAP3 own4_unique_names NODES square OPS OUT n0 0 1 ; OUT n0-2 1 1 ; OUT n0-2_2 2 1 ; BIND 0 0 n0 1 ; COPY 0 1 =1 =1 ; CLEAR 1 0 ; BIND 1 0 n0-2 1 ; OWNER n0 0 0 ; OWNER n0-2 0 1 ; OWNER n0-2_2 0 1
+SAVE4 save4_own4_unique_names ANALYTIC own4_unique_names VERSION 3 FILE map3_own4_unique_names-outputs.json
+OWNFILE ownfile_own4_unique_names ANALYTIC map3_own4_unique_names.json map3_own4_unique_names-outputs.json EXPECT n0>0@0 n0-2>0@1 n0-2_2>0@1
+# names out of date: n0 is named for level 1 but node 0 feeds it on level 2 (and feeds n0-2 on level 1), so the bindings win: still what the names and bindings give, so a version 3 file
+MAP3 own4_stale_names NODES square OPS OUT n0 0 1 ; OUT n0-2 1 1 ; BIND 0 0 n0-2 1 ; COPY 0 1 =1 =1 ; CLEAR 1 0 ; BIND 1 0 n0 1 ; OWNER n0 0 1 ; OWNER n0-2 0 0
+SAVE4 save4_own4_stale_names ANALYTIC own4_stale_names VERSION 3 FILE map3_own4_stale_names-outputs.json
+OWNFILE ownfile_own4_stale_names ANALYTIC map3_own4_stale_names.json map3_own4_stale_names-outputs.json EXPECT n0>0@1 n0-2>0@0
+# x was made with no owner, and no node is called x, so it fits the names: ordinary, one level, saved as ever
+MAP3 own4_made_unowned NODES square OPS OUT n0 0 1 ; OUT n1 1 1 ; OUT x 2 1 ; BIND 0 0 n0 1 ; BIND 0 1 n1 1 ; OWNER n0 0 0 ; OWNER n1 1 0
+SAVE4 save4_own4_made_unowned ANALYTIC own4_made_unowned VERSION PLAIN
+# n1 made by hand beside a node called n1: unowned, though its name fits; the names would give it node 1, so version 4 says none
+MAP3 own4_o_output NODES square OPS OUT n0 0 1 ; OUT n1 1 1 ; BIND 0 0 n0 1 ; OWNER n0 0 0
+SAVE4 save4_own4_o_output ANALYTIC own4_o_output VERSION 4 FILE map3_own4_o_output-outputs.json
+OWNFILE ownfile_own4_o_output ANALYTIC map3_own4_o_output.json map3_own4_o_output-outputs.json EXPECT n0>0@0 n1>-
+# an output whose name fits no node, owned by node 1 on level 1; node 1 still feeds it (the curve): version 4, several levels
+MAP3 own4_named_nothing NODES square OPS OUT zzz 0 1 ; BIND 0 1 zzz 1 ; COPY 0 1 =1 =1 ; OWNER zzz 1 1
+SAVE4 save4_own4_named_nothing ANALYTIC own4_named_nothing VERSION 4 FILE map3_own4_named_nothing-outputs.json
+OWNFILE ownfile_own4_named_nothing ANALYTIC map3_own4_named_nothing.json map3_own4_named_nothing-outputs.json EXPECT zzz>1@1
+# own4_one with its owners put back to what the names give: ordinary again, so saved as before (PLAIN)
+MAP3 own4_again_plain NODES square OPS OUT n0 0 1 ; OUT n1 1 1 ; OUT x 2 1 ; BIND 0 0 n0 1 ; BIND 0 1 n1 1 ; OWNER n0 0 0 ; OWNER n1 2 0 ; OWNER x 3 - ; OWNER n1 1 0 ; OWNER x - -
+SAVE4 save4_own4_again_plain ANALYTIC own4_again_plain VERSION PLAIN
+# own4_several with its owners put back to what the names give: version 3 again, no owner in the file
+MAP3 own4_again_plain_several NODES square OPS OUT n0 0 1 ; OUT n0-2 1 1 ; OUT n1 2 1 ; OUT x 3 1 ; BIND 0 0 n0 1 ; COPY 0 1 =1 =1 ; CLEAR 1 0 ; BIND 1 0 n0-2 1 ; BIND 1 1 n1 1 ; OWNER n0 0 0 ; OWNER n0-2 0 1 ; OWNER n1 3 1 ; OWNER x 2 0 ; OWNER n1 1 0 ; OWNER x - -
+SAVE4 save4_own4_again_plain_several ANALYTIC own4_again_plain_several VERSION 3 FILE map3_own4_again_plain_several-outputs.json
+OWNFILE ownfile_own4_again_plain_several ANALYTIC map3_own4_again_plain_several.json map3_own4_again_plain_several-outputs.json EXPECT n0>0@0 n0-2>0@1 n1>1@0 x>-
+
+# loadMapping (2D) opens a one-level version 4 file, checks its
+# owners, and drops them; it refuses a bad one
+LOAD2D load2d_v4 ANALYTIC map3_own4_one-outputs.json OK
+LOAD2D load2d_bad_node ANALYTIC bad4_2d_unknown_node.json REFUSE unknown node
+LOAD2D load2d_bad_level ANALYTIC bad4_2d_level.json REFUSE but the map has 1 levels
+LOAD2D load2d_owner_v3 ANALYTIC bad4_2d_v3_owner.json REFUSE needs version 4
+
+# REFUSED: an owner the file cannot mean, each for its own reason
+# an owner in a version 3 file
+REFUSE3 map3_forest__bad4_owner_v3-outputs ANALYTIC map3_forest.json bad4_owner_v3-outputs.json needs version 4
+# an owner with no node
+REFUSE3 map3_forest__bad4_owner_no_node-outputs ANALYTIC map3_forest.json bad4_owner_no_node-outputs.json needs a string node
+# an owner whose node is 3
+REFUSE3 map3_forest__bad4_owner_node_number-outputs ANALYTIC map3_forest.json bad4_owner_node_number-outputs.json needs a string node
+# an owner naming node n9
+REFUSE3 map3_forest__bad4_owner_unknown_node-outputs ANALYTIC map3_forest.json bad4_owner_unknown_node-outputs.json unknown node
+# an owner on level 3 of a three-level map
+REFUSE3 map3_forest__bad4_owner_level_high-outputs ANALYTIC map3_forest.json bad4_owner_level_high-outputs.json but the map has 3 levels
+# an owner on level 1.5
+REFUSE3 map3_forest__bad4_owner_level_fraction-outputs ANALYTIC map3_forest.json bad4_owner_level_fraction-outputs.json whole number
+# an owner on level -1
+REFUSE3 map3_forest__bad4_owner_level_negative-outputs ANALYTIC map3_forest.json bad4_owner_level_negative-outputs.json whole number
+# an owner on level "1"
+REFUSE3 map3_forest__bad4_owner_level_string-outputs ANALYTIC map3_forest.json bad4_owner_level_string-outputs.json whole number
+# an owner that is a string
+REFUSE3 map3_forest__bad4_owner_not_object-outputs ANALYTIC map3_forest.json bad4_owner_not_object-outputs.json is not an object
+# an outputs file of version 5
+REFUSE3 map3_forest__bad4_version_5-outputs ANALYTIC map3_forest.json bad4_version_5-outputs.json unsupported version 5
+# a rig marked version 4
+REFUSE3 map3_forest__bad4_rig_v4-outputs ANALYTIC map3_forest.json bad4_rig_v4-outputs.json a rig is version 3

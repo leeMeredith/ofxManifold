@@ -45,6 +45,7 @@ Writes tests/vectors/levels.vec.
 """
 
 import math
+import re
 import os
 import sys
 
@@ -2514,6 +2515,239 @@ def build_files3(out, sq, tris, maps):
     out.append("REFUSE2D refuse2d_touching ANALYTIC MAP map3_touching.json "
                "loadMap3D")
 
+    # ======================================================================
+    # VERSION 4 OF THE OUTPUTS FILE (3B-6i-2): each output's recorded owner.
+    # Written only when some owner is not what the names and bindings say
+    # (then the file holds them all and nothing is worked out from names);
+    # otherwise the file is what it always was. The rule, the version and
+    # every byte are decided HERE, not read back from the C++.
+    # ======================================================================
+    out.append("")
+    out.append("#" + "-" * 68)
+    out.append("# 3B-6i-2: THE OUTPUTS FILE RECORDS OWNERS, WHEN IT MUST")
+    out.append("#")
+    out.append("# SAVE4 saves a map built by operations and compares the outputs")
+    out.append("# file BYTE FOR BYTE with the one written here (FILE), or with the")
+    out.append("# 2D saver's (PLAIN, one level, nothing to record). Then it opens")
+    out.append("# what it wrote: the same owners, the same bytes saved again.")
+    out.append("# OWNFILE opens a pair and checks each owner (output>node@level,")
+    out.append("# level from 0, - for none). LOAD2D opens an outputs file as a 2D")
+    out.append("# mapping: version 4 is read, checked, and its owners dropped.")
+    out.append("#" + "-" * 68)
+
+    def own4_owns(nm, o):
+        return o == nm or re.fullmatch(re.escape(nm) + r"-\d+(_\d+)?", o) is not None
+
+    def own4_rule(m, o):
+        """What names and bindings say: the owner of output o as (node, level)."""
+        names = [f"n{i}" for i in range(m.stack.n)]
+        nm = o if o in names else next((n for n in names if own4_owns(n, o)), None)
+        if nm is None:
+            return (None, None)
+        node = int(nm[1:])
+        fed = [k for k, mp in enumerate(m.maps)
+               if any(kind != "silence" and dest == o
+                      for kind, dest, _w in mp.links.get(node, []))]
+        say = (1 if o == nm else int(re.match(r"\d+", o[len(nm) + 1:]).group())) - 1
+        if 0 <= say < len(m.maps):
+            level = say
+            if len(fed) == 1 and fed[0] != say and any(
+                    kind != "silence" and dest != o and own4_owns(nm, dest)
+                    for kind, dest, _w in m.maps[say].links.get(node, [])):
+                level = fed[0]
+            return (node, level)
+        return (node, fed[0] if len(fed) == 1 else None)
+
+    def own4_num(x):
+        return str(int(x)) if x == int(x) else repr(float(x))
+
+    def own4_text(m, with_owners):
+        """The outputs file as the C++ writes it, in its layout."""
+        room = m.maps[0]
+        lines = ["{", f'  "version": {4 if with_owners else 3},', '  "outputs": [']
+        for i, o in enumerate(room.outputs):
+            s = (f'    {{ "name": "{o[0]}", "channel": {o[1]}, '
+                 f'"trim": {own4_num(o[2])}')
+            nd, lv = m.owners.get(o[0], (None, None))
+            if with_owners and nd is not None:
+                s += f', "owner": {{ "node": "n{nd}"'
+                if lv is not None:
+                    s += f', "level": {lv}'
+                s += " }"
+            s += " }" + ("," if i + 1 < len(room.outputs) else "")
+            lines.append(s)
+        lines += ["  ],", '  "bindings": [']
+        bs = []
+        for k, mp in enumerate(m.maps):
+            for node in sorted(mp.links):
+                for kind, dest, w in mp.links[node]:
+                    s = f'    {{ "node": "n{node}"'
+                    if k > 0:
+                        s += f', "level": {k}'
+                    s += (', "kind": "silence"' if kind == "silence"
+                          else f', "target": "{dest}"')
+                    bs.append(s + f', "weight": {own4_num(w)} }}')
+        lines += [",\n".join(bs)] if bs else []
+        lines += ["  ],", '  "aggregators": [', "  ]", "}"]
+        return "\n".join(lines) + "\n"
+
+    def own4_map(name, ops):
+        m = Map3(4)
+        shown = []
+        for o in ops:
+            r = m.op(o.split())
+            shown.append(o + (f" ={r}" if r is not None else ""))
+        maps[name] = m
+        out.append(f"MAP3 {name} NODES square OPS " + " ; ".join(shown))
+        return m
+
+    def own4_expect(m):
+        parts = []
+        for o in m.maps[0].outputs:
+            nd, lv = m.owners.get(o[0], (None, None))
+            parts.append(f"{o[0]}>-" if nd is None
+                         else f"{o[0]}>{nd}@{'-' if lv is None else lv}")
+        return " ".join(parts)
+
+    def own4(name, ops, note, ordinary=None):
+        """Build the map, decide its file, write fixtures, emit records."""
+        out.append("# " + note)
+        m = own4_map(name, ops)
+        needs = any(m.owners.get(o[0], (None, None)) != own4_rule(m, o[0])
+                    for o in m.maps[0].outputs)
+        if len(m.maps) == 1 and not needs:
+            out.append(f"SAVE4 save4_{name} ANALYTIC {name} VERSION PLAIN")
+            return m
+        text = own4_text(m, needs)
+        mp, _o = files_of(m, sq, tris)
+        write_fixture(f"map3_{name}.json", mp)
+        write_fixture(f"map3_{name}-outputs.json", text)
+        out.append(f"SAVE4 save4_{name} ANALYTIC {name} VERSION "
+                   f"{4 if needs else 3} FILE map3_{name}-outputs.json")
+        out.append(f"OWNFILE ownfile_{name} ANALYTIC map3_{name}.json "
+                   f"map3_{name}-outputs.json EXPECT "
+                   + (own4_expect(m) if needs else
+                      " ".join(f"{o[0]}>" + (lambda r: "-" if r[0] is None else
+                               f"{r[0]}@{'-' if r[1] is None else r[1]}")(own4_rule(m, o[0]))
+                               for o in m.maps[0].outputs)))
+        return m
+
+    one_ops = ["OUT n0 0 1", "OUT n1 1 1", "OUT x 2 1",
+               "BIND 0 0 n0 1", "BIND 0 1 n1 1"]
+    own4("own4_one", one_ops + ["OWNER n0 0 0", "OWNER n1 2 0", "OWNER x 3 -"],
+         "one level: n1's owner is not node 1 and x, named for no node, "
+         "belongs to node 3 with no level: version 4, the level left out")
+    own4("own4_several",
+         ["OUT n0 0 1", "OUT n0-2 1 1", "OUT n1 2 1", "OUT x 3 1",
+          "BIND 0 0 n0 1", "COPY 0 1 =1", "CLEAR 1 0", "BIND 1 0 n0-2 1",
+          "BIND 1 1 n1 1", "OWNER n0 0 0", "OWNER n0-2 0 1", "OWNER n1 3 1",
+          "OWNER x 2 0"],
+         "two levels: n1 owned by node 3 on level 1, x (no node's name) by "
+         "node 2 on level 0")
+    own4("own4_level_only",
+         ["OUT n0 0 1", "OUT n1 1 1", "BIND 0 0 n0 1", "BIND 0 1 n1 1",
+          "COPY 0 1 =1", "OWNER n0 0 1", "OWNER n1 1 0"],
+         "two levels: n0's owner differs from the names only by its level "
+         "(node 0, level 1; the names say level 0): version 4 all the same")
+    # The rule itself, through a pair that records no owner: opened, the names
+    # and bindings decide. (A saved-and-reopened map keeps its owners now, so
+    # only a file of version 3 tests the rule.)
+    own4("own4_unique_names",
+         ["OUT n0 0 1", "OUT n0-2 1 1", "OUT n0-2_2 2 1", "BIND 0 0 n0 1",
+          "COPY 0 1 =1", "CLEAR 1 0", "BIND 1 0 n0-2 1",
+          "OWNER n0 0 0", "OWNER n0-2 0 1", "OWNER n0-2_2 0 1"],
+         "n0-2_2 is node 0's, kept unique with _2, named for level 2 "
+         "(position 1): the names alone give it, so a version 3 file")
+    own4("own4_stale_names",
+         ["OUT n0 0 1", "OUT n0-2 1 1", "BIND 0 0 n0-2 1", "COPY 0 1 =1",
+          "CLEAR 1 0", "BIND 1 0 n0 1", "OWNER n0 0 1", "OWNER n0-2 0 0"],
+         "names out of date: n0 is named for level 1 but node 0 feeds it on "
+         "level 2 (and feeds n0-2 on level 1), so the bindings win: still "
+         "what the names and bindings give, so a version 3 file")
+    own4("own4_made_unowned",
+         one_ops + ["OWNER n0 0 0", "OWNER n1 1 0"],
+         "x was made with no owner, and no node is called x, so it fits "
+         "the names: ordinary, one level, saved as ever")
+    own4("own4_o_output",
+         ["OUT n0 0 1", "OUT n1 1 1", "BIND 0 0 n0 1", "OWNER n0 0 0"],
+         "n1 made by hand beside a node called n1: unowned, though its name "
+         "fits; the names would give it node 1, so version 4 says none")
+    own4("own4_named_nothing",
+         ["OUT zzz 0 1", "BIND 0 1 zzz 1", "COPY 0 1 =1", "OWNER zzz 1 1"],
+         "an output whose name fits no node, owned by node 1 on level 1; "
+         "node 1 still feeds it (the curve): version 4, several levels")
+    own4("own4_again_plain",
+         one_ops + ["OWNER n0 0 0", "OWNER n1 2 0", "OWNER x 3 -",
+                    "OWNER n1 1 0", "OWNER x - -"],
+         "own4_one with its owners put back to what the names give: "
+         "ordinary again, so saved as before (PLAIN)")
+    own4("own4_again_plain_several",
+         ["OUT n0 0 1", "OUT n0-2 1 1", "OUT n1 2 1", "OUT x 3 1",
+          "BIND 0 0 n0 1", "COPY 0 1 =1", "CLEAR 1 0", "BIND 1 0 n0-2 1",
+          "BIND 1 1 n1 1", "OWNER n0 0 0", "OWNER n0-2 0 1", "OWNER n1 3 1",
+          "OWNER x 2 0", "OWNER n1 1 0", "OWNER x - -"],
+         "own4_several with its owners put back to what the names give: "
+         "version 3 again, no owner in the file")
+    out.append("")
+
+    # ---- a 2D reader: a version 4 file opens and its owners are dropped
+    out.append("# loadMapping (2D) opens a one-level version 4 file, checks its")
+    out.append("# owners, and drops them; it refuses a bad one")
+    out.append("LOAD2D load2d_v4 ANALYTIC map3_own4_one-outputs.json OK")
+    o1 = _json.loads(open("tests/fixtures/map3_own4_one-outputs.json").read())
+    bad2 = _json.loads(_json.dumps(o1))
+    bad2["outputs"][0]["owner"] = {"node": "n9"}
+    write_fixture("bad4_2d_unknown_node.json", bad2)
+    out.append("LOAD2D load2d_bad_node ANALYTIC bad4_2d_unknown_node.json "
+               "REFUSE unknown node")
+    bad3 = _json.loads(_json.dumps(o1))
+    bad3["outputs"][0]["owner"] = {"node": "n0", "level": 1}
+    write_fixture("bad4_2d_level.json", bad3)
+    out.append("LOAD2D load2d_bad_level ANALYTIC bad4_2d_level.json REFUSE "
+               "but the map has 1 levels")
+    bad4 = _json.loads(_json.dumps(o1))
+    bad4["version"] = 3
+    write_fixture("bad4_2d_v3_owner.json", bad4)
+    out.append("LOAD2D load2d_owner_v3 ANALYTIC bad4_2d_v3_owner.json REFUSE "
+               "needs version 4")
+    out.append("")
+
+    # ---- refused, each for its own reason (the 3D reader), nothing half-read
+    out.append("# REFUSED: an owner the file cannot mean, each for its own reason")
+    own_forest = lambda: _json.loads(_json.dumps(base_out))
+
+    def bad4(tag, reason, note, edit_fn, version=4, kind=None):
+        o = own_forest()
+        o["version"] = version
+        if kind:
+            o["kind"] = kind
+        edit_fn(o)
+        bad("map3_forest.json", None, f"bad4_{tag}-outputs.json", o, reason, note)
+
+    bad4("owner_v3", "needs version 4", "an owner in a version 3 file",
+         lambda o: o["outputs"][0].update(owner={"node": "n0"}), version=3)
+    bad4("owner_no_node", "needs a string node", "an owner with no node",
+         lambda o: o["outputs"][0].update(owner={"level": 0}))
+    bad4("owner_node_number", "needs a string node", "an owner whose node is 3",
+         lambda o: o["outputs"][0].update(owner={"node": 3}))
+    bad4("owner_unknown_node", "unknown node", "an owner naming node n9",
+         lambda o: o["outputs"][0].update(owner={"node": "n9"}))
+    bad4("owner_level_high", "but the map has 3 levels",
+         "an owner on level 3 of a three-level map",
+         lambda o: o["outputs"][0].update(owner={"node": "n0", "level": 3}))
+    bad4("owner_level_fraction", "whole number", "an owner on level 1.5",
+         lambda o: o["outputs"][0].update(owner={"node": "n0", "level": 1.5}))
+    bad4("owner_level_negative", "whole number", "an owner on level -1",
+         lambda o: o["outputs"][0].update(owner={"node": "n0", "level": -1}))
+    bad4("owner_level_string", "whole number", "an owner on level \"1\"",
+         lambda o: o["outputs"][0].update(owner={"node": "n0", "level": "1"}))
+    bad4("owner_not_object", "is not an object", "an owner that is a string",
+         lambda o: o["outputs"][0].update(owner="n0"))
+    bad4("version_5", "unsupported version 5", "an outputs file of version 5",
+         lambda o: None, version=5)
+    bad4("rig_v4", "a rig is version 3", "a rig marked version 4",
+         lambda o: None, kind="rig")
+
 
 def main():
     out = build()
@@ -2532,7 +2766,8 @@ def main():
                                             "SCOPY", "SREMAP",
                                             "SOUND", "STRY", "OVERLAPS",
                                             "PLACES3", "COLUMN3",
-                                            "EVALU", "REFUSEOLD"):
+                                            "EVALU", "REFUSEOLD",
+                                            "SAVE4", "OWNFILE", "LOAD2D"):
             counts[parts[2]] = counts.get(parts[2], 0) + 1
     print(f"wrote {OUT}")
     for k in sorted(counts):

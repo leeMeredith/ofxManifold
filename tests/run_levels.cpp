@@ -1305,6 +1305,120 @@ int main(int argc, char** argv) {
             if (ok) ok = sameMap3(back, m, fl.nodeCount(), d);
             record(cls, name, ok, d.str());
 
+        } else if (kind == "SAVE4") {
+            // 3B-6i-2: the outputs file of a map built by operations. VERSION
+            // 4 or 3 with FILE: the bytes are the ones the reference wrote;
+            // PLAIN: one level, nothing to record, as the 2D saver writes it.
+            // Then the file is opened: the same owners, and saving again
+            // gives the same bytes. A rig made from it holds no owner.
+            std::string mn, ver, fname;
+            in >> mn;
+            expectKeyword(in, "VERSION");
+            in >> ver;
+            if (ver != "PLAIN") { expectKeyword(in, "FILE"); in >> fname; }
+            const Map3D& m = maps3[mn];
+            const Manifold2D& fl = floors["square"];
+            const std::string s1 = io::saveManifold3D(fl, m);
+            const std::string s2 = io::saveMapping3D(m, fl);
+            bool ok = true;
+            if (ver == "PLAIN") {
+                ok = m.count() == 1 && s2 == io::saveMapping(m.level(0), fl)
+                     && fileVersion(s2) != 4;
+                if (!ok) d << "an ordinary one-level map is not written as the 2D saver does";
+            } else {
+                std::string want;
+                ok = slurp(fname, want);
+                if (!ok) d << "missing " << fname;
+                if (ok && fileVersion(s2) != std::stoi(ver)) {
+                    ok = false;
+                    d << "saved as version " << fileVersion(s2) << ", expected " << ver;
+                }
+                if (ok && s2 != want) {
+                    ok = false;
+                    d << "bytes differ from " << fname << ":\n" << s2;
+                }
+            }
+            Manifold2D fl2; Map3D back;
+            if (ok) {
+                const io::LoadResult r = io::loadMap3D(s1, s2, fl2, back);
+                ok = r.ok;
+                if (!ok) d << "its own files refused: " << r.error;
+            }
+            if (ok) ok = sameMap3(back, m, fl.nodeCount(), d);
+            for (TargetID t = 0; ok && t < m.level(0).targetCount(); ++t) {
+                if (back.owner(t).node != m.owner(t).node
+                    || back.owner(t).level != m.owner(t).level) {
+                    ok = false;
+                    d << "owner of " << m.level(0).targetName(t) << " not kept";
+                }
+            }
+            if (ok && io::saveMapping3D(back, fl2) != s2) {
+                ok = false;
+                d << "saving the reopened map gives other bytes";
+            }
+            if (ok) {
+                const std::string rig = io::saveRig(m.level(0));
+                Mapping r2;
+                ok = rig.find("owner") == std::string::npos
+                     && fileVersion(rig) == 3 && io::loadRig(rig, r2).ok;
+                if (!ok) d << "a rig carries an owner or is not version 3";
+            }
+            record(cls, name, ok, d.str());
+
+        } else if (kind == "OWNFILE") {
+            // A pair opened: every owner, output>node@level (level from 0,
+            // - for none). Older versions give what names say, version 4
+            // what the file records.
+            std::string mf, of;
+            in >> mf >> of;
+            expectKeyword(in, "EXPECT");
+            std::string tok, want, got;
+            while (in >> tok) want += (want.empty() ? "" : " ") + tok;
+            std::string mt, ot;
+            bool ok = slurp(mf, mt) && slurp(of, ot);
+            if (!ok) d << "missing " << mf << " or " << of;
+            Manifold2D fl;
+            Map3D m;
+            if (ok) {
+                const io::LoadResult r = io::loadMap3D(mt, ot, fl, m);
+                ok = r.ok;
+                if (!ok) d << "refused: " << r.error;
+            }
+            if (ok) {
+                for (TargetID t = 0; t < m.level(0).targetCount(); ++t) {
+                    got += (got.empty() ? "" : " ") + m.level(0).targetName(t) + ">";
+                    const OutputOwner o = m.owner(t);
+                    if (!o.node) { got += "-"; continue; }
+                    got += std::to_string(*o.node) + "@"
+                         + (o.level ? std::to_string(*o.level) : std::string("-"));
+                }
+                ok = got == want;
+                if (!ok) d << "want " << want << "  got " << got;
+            }
+            record(cls, name, ok, d.str());
+
+        } else if (kind == "LOAD2D") {
+            // An outputs file opened as a 2D mapping: OK, or REFUSE and why.
+            std::string file, verdict;
+            in >> file >> verdict;
+            std::string reason, tok;
+            while (in >> tok) reason += (reason.empty() ? "" : " ") + tok;
+            std::string text;
+            bool ok = slurp(file, text);
+            if (!ok) d << "missing " << file;
+            if (ok) {
+                Mapping mp;
+                const io::LoadResult r = io::loadMapping(text, floors["square"], mp);
+                if (verdict == "OK") {
+                    ok = r.ok && mp.targetCount() > 0;
+                    if (!ok) d << "refused: " << r.error;
+                } else {
+                    ok = !r.ok && r.error.find(reason) != std::string::npos;
+                    if (!ok) d << (r.ok ? "loaded" : "wrong reason: " + r.error);
+                }
+            }
+            record(cls, name, ok, d.str());
+
         } else if (kind == "REFUSE3") {
             std::string mf, of; in >> mf >> of;
             std::string reason, tok;
