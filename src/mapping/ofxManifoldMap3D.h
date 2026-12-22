@@ -306,6 +306,19 @@ public:
         return id;
     }
 
+    // Outputs renamed on every level together (3B-6a-1), all or none: every
+    // level is asked first, so names may swap and a refusal leaves no level
+    // changed. Ids, channels, trims, bindings and owners stay as they were.
+    bool renameOutputs(const std::vector<std::pair<TargetID, std::string>>& renames) {
+        for (const Mapping& m : routing_) {
+            if (!m.canRenameOutputs(renames)) return false;
+        }
+        for (Mapping& m : routing_) {
+            if (!m.renameOutputs(renames)) return false;   // asked above; not reached
+        }
+        return true;
+    }
+
     bool removeOutput(TargetID id) {
         bool ok = true;
         for (Mapping& m : routing_) ok = m.removeOutput(id) && ok;

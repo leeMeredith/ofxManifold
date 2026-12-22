@@ -91,6 +91,19 @@ std::vector<KeyGroup> keyMap(const KeyContext& ctx) {
               unlessDrag("no nodes yet")),
         entry("none", "esc", "clear the selection", !drag && !sel.empty(),
               unlessDrag("nothing is selected")),
+        // Z (3B-6a-1): the one selected node, or with none selected the one
+        // picked fader.
+        entry("rename", "Z",
+              sel.size() == 1
+                  ? "rename " + m.manifold().node(sel.nodes()[0]).name
+              : sel.empty() && m.currentOutput() != InvalidTarget
+                  ? "rename fader " + m.mapping().targetName(m.currentOutput())
+                  : std::string("rename the node or the fader"),
+              !drag && (sel.size() == 1
+                        || (sel.empty() && m.currentOutput() != InvalidTarget)),
+              unlessDrag(sel.size() > 1
+                  ? "select one node to rename it, or none to rename the fader"
+                  : "no output yet -- press o to make one")),
     }, {}});
 
     g.push_back({"shape the map", {
@@ -285,6 +298,20 @@ bool keyAvailable(const KeyContext& ctx, const std::string& id,
     }
     if (!e->available && why) *why = e->why;
     return e->available;
+}
+
+bool wrapTwoLines(const std::string& message, std::size_t width,
+                  std::string& a, std::string& b) {
+    a = message;
+    b.clear();
+    if (a.size() <= width) return true;
+    std::size_t cut = a.rfind(' ', width);
+    if (cut == std::string::npos || cut < width / 2) cut = width;
+    b = a.substr(cut + (a[cut] == ' ' ? 1 : 0));
+    a = a.substr(0, cut);
+    if (b.size() <= width) return true;
+    b = b.substr(0, width - 3) + "...";
+    return false;
 }
 
 Typed typeKey(std::string& line, int key) {

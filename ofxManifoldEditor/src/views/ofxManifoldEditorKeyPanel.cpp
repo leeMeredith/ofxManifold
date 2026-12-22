@@ -231,18 +231,12 @@ void drawPanel(const Scene& s, const GridLook& look, const PanelStatus& st,
     // Wrapped at the column's width, at a space where there is one.
     auto twoLines = [width](const std::string& m, std::string& a,
                             std::string& b) {
-        a = m; b.clear();
-        if (a.size() <= width) return;
-        std::size_t cut = a.rfind(' ', width);
-        if (cut == std::string::npos || cut < width / 2) cut = width;
-        b = a.substr(cut + (a[cut] == ' ' ? 1 : 0));
-        a = a.substr(0, cut);
-        if (b.size() > width) b = b.substr(0, width - 3) + "...";
+        wrapTwoLines(m, width, a, b);
     };
     std::string m1, m2;
     if (s.typing) {
         twoLines(s.typingPrompt + ": " + s.typingLine
-                 + "_   return makes it, esc cancels", m1, m2);
+                 + "_   " + s.typingHint, m1, m2);
         ofSetColor(255, 214, 90);
     } else if (st.messageShown) {
         twoLines(st.message, m1, m2);

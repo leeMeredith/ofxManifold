@@ -89,6 +89,20 @@ public:
         return id;
     }
 
+    // A node renamed (3B-6a-1). Refused -- false, nothing changed -- for an id
+    // that is not a node, or a name another node has. The same name again is
+    // fine and changes nothing. Ids, positions, weights and regions stay as
+    // they were; only the name, and the lookup by name, change.
+    bool renameNode(NodeID id, const std::string& name) {
+        if (id >= nodes_.size()) return false;
+        const auto it = byName_.find(name);
+        if (it != byName_.end()) return it->second == id;
+        byName_.erase(nodes_[id].name);
+        nodes_[id].name = name;
+        byName_[name] = id;
+        return true;
+    }
+
     // A region is an ordered ring of N >= 3 nodes. Returns InvalidRegion if
     // the ring is not constructible; lastRegionError() says why.
     //

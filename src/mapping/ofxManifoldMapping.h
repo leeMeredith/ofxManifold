@@ -36,6 +36,7 @@
 #include <cmath>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 #include <utility>
 
@@ -255,6 +256,47 @@ public:
         for (int c : channels_) if (c == ch) return true;
         for (const auto& a : aggregators_) if (a.channel == ch) return true;
         return false;
+    }
+
+    // Outputs renamed together (3B-6a-1), all or none, so names may swap.
+    // Refused -- false, nothing changed -- for an id that is not an output,
+    // an id twice, a name that two outputs would end with, or one a derived
+    // output has. Ids, channels, trims and bindings do not change.
+    bool renameOutputs(const std::vector<std::pair<TargetID, std::string>>& renames) {
+        if (!canRenameOutputs(renames)) return false;
+        for (const auto& r : renames) targetsByName_.erase(targetNames_[r.first]);
+        for (const auto& r : renames) {
+            targetNames_[r.first] = r.second;
+            targetsByName_[r.second] = r.first;
+        }
+        return true;
+    }
+
+    // Would renameOutputs accept these? Changes nothing.
+    bool canRenameOutputs(const std::vector<std::pair<TargetID, std::string>>& renames) const {
+        std::vector<std::string> finalNames = targetNames_;
+        std::vector<char> seen(targetNames_.size(), 0);
+        for (const auto& r : renames) {
+            if (r.first >= targetNames_.size() || seen[r.first]) return false;
+            seen[r.first] = 1;
+            finalNames[r.first] = r.second;
+        }
+        std::unordered_set<std::string> taken;
+        for (const std::string& n : finalNames) {
+            if (!taken.insert(n).second) return false;
+        }
+        // Only the names being given are held against the derived outputs: an
+        // old map that already shares one is not made unrenameable by it.
+        for (const auto& r : renames) {
+            for (const auto& a : aggregators_) {
+                if (a.name == r.second) return false;
+            }
+        }
+        return true;
+    }
+
+    bool renameOutput(TargetID id, const std::string& name) {
+        return renameOutputs({{id, name}});
     }
 
     TargetID findTarget(const std::string& name) const {

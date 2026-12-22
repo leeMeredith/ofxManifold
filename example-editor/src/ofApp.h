@@ -53,7 +53,7 @@ private:
     // Run a Model operation as one undoable step: recorded under `label` if
     // it changed anything, and its Result shown. Every edit comes through
     // here, so undo sees every edit.
-    void act(const std::string& label,
+    ofxManifold::editor::Result act(const std::string& label,
              const std::function<ofxManifold::editor::Result(
                  ofxManifold::editor::Model&)>& op);
     void undo();
@@ -96,8 +96,20 @@ private:
     // cmd-n and cmd-e start a map with no name; their undo gives it back
     // (3A-11). Each mark: the undo depth just after the step, and the name
     // before it.
-    struct PathMark { std::size_t depth; std::string before; };
+    // The same marks carry whether the names could be relied on (3B-6a-1), so
+    // undoing cmd-n gives that back with the path.
+    struct PathMark {
+        std::size_t depth;
+        std::string before;
+        ofxManifold::editor::NameUse useBefore;
+    };
     std::vector<PathMark> pathMarks;
+    // Whether anything outside may rely on this map's names: not part of the
+    // undo history (ofxManifoldEditorNames.h). A new or built-in map: not.
+    ofxManifold::editor::NameUse nameUse = ofxManifold::editor::NameUse::Private;
+    void nameUseIs(ofxManifold::editor::NameEvent e) {
+        nameUse = ofxManifold::editor::nameUseAfter(e);
+    }
     bool        unsaved = false;
     std::string shownTitle;
 
@@ -145,8 +157,22 @@ private:
     // the dot is let go -- one undo step.
     // ---- state: the typing line (3A-7) ---------------------------------------
     // g and z open it to name a value; while it is open every key goes to it.
+    // Z opens it on a name (3B-6a-1), holding what is there now.
+    enum class Typing {
+        NewValue,     // g: a new value
+        EditValue,    // z: the current value
+        Rename        // Z: a node, or the picked fader
+    };
+    // What a Rename renames, fixed when the line opens: a click while typing
+    // may change the selection, and the line was opened on one thing.
+    enum class RenameOf { Node, Fader };
     bool        typing = false;
-    bool        typingNew = true;     // g: a new value; z: the current one
+    Typing      typingKind = Typing::NewValue;
+    RenameOf    renameOf = RenameOf::Node;
+    ofxManifold::NodeID   renameNode = ofxManifold::InvalidNode;
+    ofxManifold::TargetID renameFader = ofxManifold::InvalidTarget;
+    std::string typingPrompt;
+    std::string typingHint;       // what return does, said on the line
     std::string typingLine;
 
     int         levelPress = -1;

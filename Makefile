@@ -22,6 +22,7 @@ GRD_RUN  := $(BUILD)/run_grids
 OUT_RUN  := $(BUILD)/run_outputs
 EDI_RUN  := $(BUILD)/run_editor
 LVL_RUN  := $(BUILD)/run_levels
+NAM_RUN  := $(BUILD)/run_names
 OSC_RUN  := $(BUILD)/run_osc
 SMOOTH_RUN := $(BUILD)/run_smooth
 MOTION_RUN := $(BUILD)/run_motion
@@ -80,7 +81,8 @@ EDITOR_H   := ofxManifoldEditor/src/ofxManifoldEditor.h \
               ofxManifoldEditor/src/ofxManifoldEditorHistory.h \
               ofxManifoldEditor/src/ofxManifoldEditorFiles.h \
               ofxManifoldEditor/src/ofxManifoldEditorKeys.h \
-              ofxManifoldEditor/src/ofxManifoldEditorListening.h
+              ofxManifoldEditor/src/ofxManifoldEditorListening.h \
+              ofxManifoldEditor/src/ofxManifoldEditorNames.h
 EDITOR_CPP := ofxManifoldEditor/src/ofxManifoldEditorModel.cpp \
               ofxManifoldEditor/src/ofxManifoldEditorSelection.cpp \
               ofxManifoldEditor/src/ofxManifoldEditorChartLayout.cpp \
@@ -104,14 +106,14 @@ IO       := src/io/ofxManifoldJSON.h \
 
 BENCH    := $(BUILD)/bench
 
-.PHONY: keys panel fma all test reproducible door drawlog bench test-triangle test-manifold test-interpretation test-mapping test-serialize test-trajectory test-smoother test-regions test-grids test-outputs test-editor test-levels test-osc osc-live test-smooth test-motion test-control test-follow headers workflow wrapper vectors clean sc sc-live
+.PHONY: keys panel fma all test reproducible door drawlog bench test-triangle test-manifold test-interpretation test-mapping test-serialize test-trajectory test-smoother test-regions test-grids test-outputs test-editor test-names test-levels test-osc osc-live test-smooth test-motion test-control test-follow headers workflow wrapper vectors clean sc sc-live
 
 all: test
 
 # Both suites must pass. They are run as separate targets rather than one
 # binary so a failure names which layer broke: the solve, or the manifold.
 test: reproducible door keys panel headers workflow wrapper test-triangle test-manifold test-interpretation test-mapping \
-      test-serialize test-trajectory test-smoother test-regions test-grids test-outputs test-editor \
+      test-serialize test-trajectory test-smoother test-regions test-grids test-outputs test-editor test-names \
       test-levels test-osc osc-live test-smooth test-motion test-control test-follow
 	@echo ""
 	@echo "all suites green"
@@ -251,6 +253,11 @@ test-outputs: $(OUT_RUN) $(OUT_VEC)
 
 test-editor: $(EDI_RUN) $(EDI_VEC)
 	@./$(EDI_RUN) $(EDI_VEC)
+
+# Renaming (3B-6a-1): hand-written, not a vector suite -- what a rename must
+# leave alone is spelled out beside each check.
+test-names: $(NAM_RUN)
+	@./$(NAM_RUN)
 
 test-levels: $(LVL_RUN) $(LVL_VEC)
 	@./$(LVL_RUN) $(LVL_VEC)
@@ -426,6 +433,10 @@ $(EDI_RUN): tests/run_editor.cpp $(CORE) $(MAPPING) $(IO) $(AUTHORING) $(EDITOR_
 
 $(EDI_VEC): tests/ref/reference_editor.py
 	@python3 tests/ref/reference_editor.py
+
+$(NAM_RUN): tests/run_names.cpp $(CORE) $(MAPPING) $(IO) $(AUTHORING) $(EDITOR_H) $(EDITOR_CPP) $(PLAYER_H) $(PLAYER_CPP)
+	@mkdir -p $(BUILD)
+	$(CXX) $(CXXFLAGS) $(EDITOR_INC) -IofxManifoldPlayer/src -o $@ tests/run_names.cpp $(EDITOR_CPP) $(PLAYER_CPP)
 
 $(OUT_RUN): tests/run_outputs.cpp $(CORE) $(MAPPING) $(IO)
 	@mkdir -p $(BUILD)

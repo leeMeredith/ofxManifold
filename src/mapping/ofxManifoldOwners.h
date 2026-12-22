@@ -20,6 +20,51 @@
 
 namespace ofxManifold {
 
+// ---------------------------------------------------------------------------
+// What a name may be (3B-6a-1)
+// ---------------------------------------------------------------------------
+
+// The characters a name may not hold: a space and the ones an OSC address
+// cannot carry. The player's oscName replaces exactly these (a test holds the
+// two together; src/mapping does not include the player).
+inline const char* const kNameForbiddenChars = " #*,/?[]{}";
+
+// A name's ending of the form -<digits> or -<digits>_<digits>, which says a
+// level, else none.
+inline std::optional<std::string> levelEnding(const std::string& name) {
+    auto isDigit = [](char c) { return c >= '0' && c <= '9'; };
+    std::size_t i = name.size();
+    std::size_t d2 = 0;
+    while (i > 0 && isDigit(name[i - 1])) { --i; ++d2; }
+    if (d2 == 0) return std::nullopt;
+    std::size_t at = i;            // start of the last digits
+    if (at >= 2 && name[at - 1] == '_') {
+        std::size_t j = at - 1, d1 = 0;
+        while (j > 0 && isDigit(name[j - 1])) { --j; ++d1; }
+        if (d1 > 0 && j >= 1 && name[j - 1] == '-') return name.substr(j - 1);
+    }
+    if (at >= 1 && name[at - 1] == '-') return name.substr(at - 1);
+    return std::nullopt;
+}
+
+// Why a name cannot be used, or nothing when it can: empty; a forbidden
+// character; an ending that says a level. `automatic` is the one name with
+// such an ending that is allowed, because it is the output's own automatic
+// name (its owner's name with its level on it).
+inline std::optional<std::string> nameFault(
+        const std::string& name,
+        const std::optional<std::string>& automatic = std::nullopt) {
+    if (name.empty()) return std::string("a name cannot be empty");
+    if (name.find_first_of(kNameForbiddenChars) != std::string::npos) {
+        return std::string("a name cannot hold a space or any of # * , / ? [ ] { }");
+    }
+    if (automatic && name == *automatic) return std::nullopt;
+    if (const auto e = levelEnding(name)) {
+        return "a name ending in " + *e + " means a level";
+    }
+    return std::nullopt;
+}
+
 // Is `out` node nm's own output: nm, or nm-<digits>, maybe with _<digits>
 // added to keep it unique?
 inline bool outputNamedFor(const std::string& nm, const std::string& out) {
@@ -47,6 +92,26 @@ inline bool outputNamedFor(const std::string& nm, const std::string& out) {
 inline int levelNamedIn(const std::string& nm, const std::string& out) {
     if (out == nm) return 1;
     return std::atoi(out.c_str() + nm.size() + 1);
+}
+
+// An output's automatic name: its owner's name on level 1, else the owner's
+// name with the level it is recorded on, counted from 1 (front, front-2).
+// None when it has no owner or no recorded level.
+inline std::optional<std::string> automaticName(const std::string& ownerName,
+                                                const OutputOwner& owner) {
+    if (!owner.node || !owner.level) return std::nullopt;
+    return *owner.level == 0 ? ownerName
+                             : ownerName + "-" + std::to_string(*owner.level + 1);
+}
+
+// The name an output takes when its owner (named `from`) is renamed `to`, or
+// nothing when it was named by hand: the part that is the owner's name is
+// replaced and the ending kept (n3-2 becomes drum-2).
+inline std::optional<std::string> followerName(const std::string& from,
+                                               const std::string& to,
+                                               const std::string& out) {
+    if (!outputNamedFor(from, out)) return std::nullopt;
+    return to + out.substr(from.size());
 }
 
 // The owner that names and bindings give output t (3B-6i-1, moved here

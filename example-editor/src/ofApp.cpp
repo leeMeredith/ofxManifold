@@ -203,7 +203,8 @@ void ofApp::draw() {
     sc.levelsKeysAt = levelsKeysAt;
     sc.levelsKeysWidth = levelsKeysWidth;
     sc.typing = typing;
-    sc.typingPrompt = typingNew ? "new value" : "value";
+    sc.typingPrompt = typingPrompt;
+    sc.typingHint = typingHint;
     sc.typingLine = typingLine;
     sc.levelDrag = levelMoved ? levelPress : -1;
     sc.levelDragBase = levelDragBase;
@@ -299,8 +300,8 @@ void ofApp::show(const Result& r) {
     if (r.refused) refusedFlash = 0.35f;
 }
 
-void ofApp::act(const std::string& label,
-                const std::function<Result(Model&)>& op) {
+Result ofApp::act(const std::string& label,
+                  const std::function<Result(Model&)>& op) {
     const std::size_t depth = history.undoCount();
     const Result r = history.apply(model, label, op);
     if (r.changed) {
@@ -316,6 +317,7 @@ void ofApp::act(const std::string& label,
     }
     markChanged(r);
     show(r);
+    return r;
 }
 
 // Undo and redo restore a whole snapshot. NodeIDs in the selection may name
@@ -327,7 +329,10 @@ void ofApp::undo() {
     // Undoing cmd-n or cmd-e gives the map back its name (3A-11).
     if (r.changed) {
         for (const PathMark& pm : pathMarks) {
-            if (pm.depth == depth) currentPath = pm.before;
+            if (pm.depth == depth) {
+                currentPath = pm.before;
+                nameUse = pm.useBefore;
+            }
         }
     }
     markChanged(r);
@@ -341,7 +346,10 @@ void ofApp::redo() {
     const Result r = history.redo(model);
     if (r.changed) {
         for (const PathMark& pm : pathMarks) {
-            if (pm.depth == history.undoCount()) currentPath.clear();
+            if (pm.depth == history.undoCount()) {
+                currentPath.clear();
+                nameUseIs(NameEvent::MapStarted);
+            }
         }
     }
     markChanged(r);
@@ -669,6 +677,7 @@ std::string ofApp::keyId(int key) const {
     case 'j': case 'J':                             return "pickvalue";
     case ';': case ':': case '\'': case '"':        return "stepvalue";
     case 'z':                                       return "editvalue";
+    case 'Z':                                       return "rename";
     case '?':                                       return "keysheet";
     default:                                        return "";
     }
@@ -724,14 +733,33 @@ void ofApp::keyPressed(int key) {
         if (t == Typed::Enter) {
             typing = false;
             const std::string line = typingLine;
-            if (typingNew) {
+            const NameUse use = nameUse;
+            switch (typingKind) {
+            case Typing::NewValue:
                 act("new value", [line](Model& m) { return m.newValue(line); });
-            } else {
+                break;
+            case Typing::EditValue:
                 act("value", [line](Model& m) { return m.editValue(line); });
+                break;
+            case Typing::Rename:
+                if (renameOf == RenameOf::Node) {
+                    const NodeID n = renameNode;
+                    act("rename", [n, line, use](Model& m) {
+                        return m.renameNode(n, line, use); });
+                } else {
+                    const TargetID o = renameFader;
+                    act("rename", [o, line, use](Model& m) {
+                        return m.renameOutput(o, line, use); });
+                }
+                break;
             }
         } else if (t == Typed::Escape) {
             typing = false;
-            message = typingNew ? "no value made" : "value unchanged";
+            switch (typingKind) {
+            case Typing::NewValue:  message = "no value made"; break;
+            case Typing::EditValue: message = "value unchanged"; break;
+            case Typing::Rename:    message = "name unchanged"; break;
+            }
             messageTime = 2.0f;
         }
         return;
@@ -779,18 +807,21 @@ void ofApp::keyPressed(int key) {
     if (id == "saverig") { saveRig(); return; }
     if (id == "empty") {
         const std::string before = currentPath;
+        const NameUse useBefore = nameUse;
         act("new map", [](Model& m) {
             m.newEmpty();
             return Result{true, false,
                           "new empty map -- click to place nodes", 3.0f};
         });
-        pathMarks.push_back({history.undoCount(), before});
+        pathMarks.push_back({history.undoCount(), before, useBefore});
         currentPath.clear();
+        nameUseIs(NameEvent::MapStarted);
         adopt();
         return;
     }
     if (id == "example" || id == "octahedron") {
         const std::string before = currentPath;
+        const NameUse useBefore = nameUse;
         const bool octa = id == "octahedron";
         act(octa ? "octahedron example" : "example map", [octa](Model& m) {
             if (octa) m.loadOctahedron();
@@ -799,8 +830,9 @@ void ofApp::keyPressed(int key) {
                           octa ? "the octahedron: two levels meeting at the rim"
                                : "", octa ? 3.0f : 0.0f};
         });
-        pathMarks.push_back({history.undoCount(), before});
+        pathMarks.push_back({history.undoCount(), before, useBefore});
         currentPath.clear();
+        nameUseIs(NameEvent::MapStarted);
         adopt();
         return;
     }
@@ -1001,7 +1033,9 @@ void ofApp::keyPressed(int key) {
     // ---- node values (round 3A-7) ----
     if (id == "newvalue") {
         typing = true;
-        typingNew = true;
+        typingKind = Typing::NewValue;
+        typingPrompt = "new value";
+        typingHint = "return makes it, esc cancels";
         typingLine.clear();
         return;
     }
@@ -1011,8 +1045,29 @@ void ofApp::keyPressed(int key) {
             return;
         }
         typing = true;
-        typingNew = false;
+        typingKind = Typing::EditValue;
+        typingPrompt = "value";
+        typingHint = "return changes it, esc cancels";
         typingLine = model.valueLine();
+        return;
+    }
+    // Z: the one selected node, or with none selected the picked fader. The
+    // key map has already refused several nodes, and no fader (3B-6a-1).
+    if (id == "rename") {
+        typingKind = Typing::Rename;
+        if (selection.size() == 1) {
+            renameOf = RenameOf::Node;
+            renameNode = selection.nodes()[0];
+            typingLine = model.manifold().node(renameNode).name;
+            typingPrompt = "rename " + typingLine;
+        } else {
+            renameOf = RenameOf::Fader;
+            renameFader = model.currentOutput();
+            typingLine = model.mapping().targetName(renameFader);
+            typingPrompt = "rename fader " + typingLine;
+        }
+        typingHint = "return renames it, esc cancels";
+        typing = true;
         return;
     }
     if (id == "pickvalue") {
@@ -1168,6 +1223,7 @@ void ofApp::save() {
     show(r);
     if (!r.refused) {
         unsaved = false;
+        nameUseIs(NameEvent::MapSaved);
         remember();
     }
 }
@@ -1183,6 +1239,7 @@ void ofApp::saveAs() {
     if (!r.refused) {
         currentPath = pairFor(d.getPath()).map;
         unsaved = false;
+        nameUseIs(NameEvent::MapSaved);
         remember();
     }
 }
@@ -1199,7 +1256,8 @@ void ofApp::useRig() {
         ofSystemLoadDialog("Use a rig -- its outputs replace this map's");
     if (!d.bSuccess) return;
     const std::string path = d.getPath();
-    act("use rig", [path](Model& m) { return useRigFile(m, path); });
+    const Result r = act("use rig", [path](Model& m) { return useRigFile(m, path); });
+    if (r.changed) nameUseIs(NameEvent::RigUsed);
 }
 
 void ofApp::saveRig() {
@@ -1208,7 +1266,9 @@ void ofApp::saveRig() {
     ofFileDialogResult d =
         ofSystemSaveDialog(suggested + "-rig.json", "Save the outputs as a rig");
     if (!d.bSuccess) return;
-    show(saveRigFile(model, d.getPath()));
+    const Result r = saveRigFile(model, d.getPath());
+    show(r);
+    if (!r.refused) nameUseIs(NameEvent::RigSaved);
 }
 
 // Opening is one undo step, like any edit: history.apply records it only if
@@ -1222,6 +1282,7 @@ void ofApp::openAt(const std::string& path) {
         adopt();
         currentPath = pairFor(path).map;
         unsaved = false;
+        nameUseIs(NameEvent::MapOpened);
         remember();
     }
 }

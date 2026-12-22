@@ -12,3 +12,4 @@
 #include "ofxManifoldEditorFiles.h"
 #include "ofxManifoldEditorKeys.h"
 #include "ofxManifoldEditorListening.h"
+#include "ofxManifoldEditorNames.h"

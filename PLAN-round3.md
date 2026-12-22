@@ -4012,3 +4012,22 @@ Lee's idea. This replaces "A level inserted below does not rename outputs" in "3
 - **Until a map has been saved, opened from a file, or used with a rig**, nothing outside can rely on its names, so the numbers always match the levels: N between two levels makes the new one front-2 and the old front-2 becomes front-3; N under level 1 makes the new lowest one plain front and the rest move up; removing a level closes the gap.
 - **After that**, names stay when levels change, since a rig or a receiver may use them, and the message says so. T renumbers them all to match the levels when Lee chooses, says how many changed, and undo restores them.
 - **Names given by hand** never change either way.
+
+### 3B-6a-1 done, 2026-12-22
+
+Z renames a node or a fader (key id "rename", in "place and select"). Core:
+Manifold2D::renameNode, Mapping::renameOutputs (all or none, names may swap),
+Map3D::renameOutputs (every level, asked of all first). The name rules and the
+follower rule are in mapping/ofxManifoldOwners.h (nameFault, levelEnding,
+automaticName, followerName, kNameForbiddenChars -- held to oscName by a test);
+Model::renameNode checks the node and every follower before changing anything.
+An output may always be given its own automatic name back (owner's name on level
+1, else with -N) and then follows its node again; the same name again is checked
+first, so an older file's name that would now be refused can be left alone.
+When names may be relied on outside is a small pure function
+(editor/ofxManifoldEditorNames.h, nameUseAfter), held by the app beside the path
+and carried by PathMark; 3B-6a-2 (T) uses it. The label of a node whose own
+output was named by hand is "n3: kick". No file format changed. Tests are a new
+hand-written suite, tests/run_names.cpp (make test-names), plus drawlog frames
+for the window's side; 26 new mutation gates, 754 in all; 1 gate anchor updated.
+Report: docs/briefs/2026-12-22-3B-6a-1-build-report.md.

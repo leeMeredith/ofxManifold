@@ -2723,8 +2723,8 @@ replace:     return std::min(LevelID(at), LevelID(n - 2));
 
 gate: A node on a level is named by its floor output
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
-find:     return own == InvalidTarget ? manifold_.node(node).name\n                                : mapping().targetName(own);
-replace:     return own == InvalidTarget ? manifold_.node(node).name\n                                : manifold_.node(node).name;
+find:     return mapping().targetName(own);\n}\n\nbool Model::namedByHand
+replace:     return manifold_.node(node).name;\n}\n\nbool Model::namedByHand
 nl: yes
 
 
@@ -3880,3 +3880,161 @@ gate: Opening a map in the editor works the owners out again
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
 find:     // map's owners are kept as given: loadMap3D filled them (3B-6i-2)
 replace:     for (TargetID t = 0; t < mapping().targetCount(); ++t) { const OutputOwner o = ownerFromNames(manifold_, map_, t); map_.setOwner(t, o.node, o.level); }
+
+# ---- 3B-6a-1: renaming ----
+
+gate: Rename names: followers do not follow their node
+file: src/mapping/ofxManifoldOwners.h
+find:     if (!outputNamedFor(from, out)) return std::nullopt;
+replace:     return std::nullopt;
+nl: yes
+
+gate: Rename names: a hand-named fader follows its node
+file: src/mapping/ofxManifoldOwners.h
+find:     if (!outputNamedFor(from, out)) return std::nullopt;
+replace:     if (false) return std::nullopt;
+nl: yes
+
+gate: Rename levels: only the first level is renamed
+file: src/mapping/ofxManifoldMap3D.h
+find:             if (!m.renameOutputs(renames)) return false;   // asked above; not reached
+replace:             { m.renameOutputs(renames); return true; }
+nl: yes
+
+gate: Rename names: the node lookup keeps the old name
+file: src/core/ofxManifold2D.h
+find:         byName_.erase(nodes_[id].name);\n        nodes_[id].name = name;
+replace:         nodes_[id].name = name;
+nl: yes
+
+gate: Rename outputs: the output lookup keeps the old name
+file: src/mapping/ofxManifoldMapping.h
+find:         for (const auto& r : renames) targetsByName_.erase(targetNames_[r.first]);
+replace:         for (const auto& r : renames) (void)r;
+nl: yes
+
+gate: Rename names: a taken node name is accepted
+file: src/core/ofxManifold2D.h
+find:         if (it != byName_.end()) return it->second == id;
+replace:         if (it != byName_.end() && false) return it->second == id;
+nl: yes
+
+gate: Rename outputs: a taken output name is accepted
+file: src/mapping/ofxManifoldMapping.h
+find:             if (!taken.insert(n).second) return false;
+replace:             taken.insert(n);
+nl: yes
+
+gate: Rename outputs: a derived output name is accepted
+file: src/mapping/ofxManifoldMapping.h
+find:                 if (a.name == r.second) return false;
+replace:                 if (a.name == r.second && false) return false;
+nl: yes
+
+gate: Rename names: a half-done rename is left behind
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     if (const auto why = renameClash(node, renames, following)) {
+replace:     if (const auto why = std::optional<std::string>()) {
+nl: yes
+
+gate: Rename names: the outside warning is missing for a node
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:         if (use == NameUse::Relied) said = kOutsideWarning + said;
+replace:         if (false) said = kOutsideWarning + said;
+nl: yes
+
+gate: Rename outputs: the outside warning is missing for a fader
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     if (use == NameUse::Relied) said = kOutsideWarning + said;\n    return changed(said, use == NameUse::Relied ? 5.0f : 2.5f);
+replace:     return changed(said, use == NameUse::Relied ? 5.0f : 2.5f);
+nl: yes
+
+gate: Rename outputs: its own automatic name is refused
+file: src/mapping/ofxManifoldOwners.h
+find:     if (automatic && name == *automatic) return std::nullopt;
+replace:     if (false) return std::nullopt;
+nl: yes
+
+gate: Rename names: a name ending in a level is accepted
+file: src/mapping/ofxManifoldOwners.h
+find:     if (const auto e = levelEnding(name)) {
+replace:     if (const auto e = std::optional<std::string>()) {
+nl: yes
+
+gate: Rename names: the same name is checked after the other rules
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     // The same name again: nothing to check, nothing to change, no undo step.\n    if (name == old) {
+replace:     // The same name again: nothing to check, nothing to change, no undo step.\n    if (false) {
+nl: yes
+
+gate: Rename outputs: the same fader name is checked after the other rules
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     const std::string old = mapping().targetName(output);\n    if (name == old) {
+replace:     const std::string old = mapping().targetName(output);\n    if (false) {
+nl: yes
+
+gate: Rename labels: a hand-named own output is shown plain
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     if (namedByHand(own)) {
+replace:     if (false) {
+nl: yes
+
+gate: Rename labels: every own output is shown with its node
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     return !outputNamedFor(manifold_.node(o).name, mapping().targetName(output));
+replace:     return true;
+nl: yes
+
+gate: Rename names: the forbidden characters lose the hash
+file: src/mapping/ofxManifoldOwners.h
+find: inline const char* const kNameForbiddenChars = " #*,/?[]{}";
+replace: inline const char* const kNameForbiddenChars = " *,/?[]{}";
+nl: yes
+
+gate: Rename typing: Z is available with several nodes selected
+file: ofxManifoldEditor/src/ofxManifoldEditorKeys.cpp
+find:               !drag && (sel.size() == 1\n
+replace:               !drag && (sel.size() >= 1\n
+nl: yes
+
+gate: Rename typing: escape says the value is unchanged
+file: example-editor/src/ofApp.cpp
+find:             case Typing::Rename:    message = "name unchanged"; break;
+replace:             case Typing::Rename:    message = "value unchanged"; break;
+nl: yes
+
+gate: Rename typing: the line opens empty
+file: example-editor/src/ofApp.cpp
+find:             typingLine = model.manifold().node(renameNode).name;
+replace:             typingLine.clear();
+nl: yes
+
+gate: Rename typing: shift-z does nothing
+file: example-editor/src/ofApp.cpp
+find:     case 'Z':                                       return "rename";
+replace:     case 'Z':                                       return "";
+nl: yes
+
+gate: Rename files: an opened map is private
+file: example-editor/src/ofApp.cpp
+find:         nameUseIs(NameEvent::MapOpened);
+replace:         nameUseIs(NameEvent::MapStarted);
+nl: yes
+
+gate: Rename files: a saved map is private
+file: ofxManifoldEditor/src/ofxManifoldEditorNames.h
+find:     case NameEvent::MapSaved:\n
+replace:     case NameEvent::MapSaved:   return NameUse::Private;\n
+nl: yes
+
+gate: Rename files: undoing cmd-n forgets that names may be relied on
+file: example-editor/src/ofApp.cpp
+find:                 nameUse = pm.useBefore;
+replace:                 (void)pm.useBefore;
+nl: yes
+
+gate: Rename rigs: the outputs are not renamed
+file: src/mapping/ofxManifoldMapping.h
+find:             targetNames_[r.first] = r.second;
+replace:             targetNames_[r.first] = targetNames_[r.first];
+nl: yes

@@ -73,8 +73,55 @@ for name in ("V: a second listening point at the mouse, chosen",
         problems.append(f"{name}: {r} rings, expected the chosen point's one")
     if len(s) != 1:
         problems.append(f"{name}: the total column should name one point ({s})")
+
+
+# 3B-6a-1: Z renames. The typing line opens holding the name, escape says the
+# name is unchanged, the outside warning appears only once the map has been
+# opened (and again after undoing cmd-n), and several nodes are refused.
+def said(name):
+    return " ".join(l.split('"')[1] for l in F.get(name, []) if l.startswith("text ")
+                    and '"' in l)
+
+
+TYPING = (
+    ("typing a value's name", "return makes it, esc cancels"),
+    ("z: the value's line, to rename or re-range", "return changes it, esc cancels"),
+)
+for name, hint in TYPING:
+    if hint not in said(name):
+        problems.append(f"{name}: the typing line should end {hint!r}")
+
+RENAME = (
+    ("Z on a new map's node: the typing line holds its name",
+     ["rename n0: n0_", "return renames it, esc cancels"], ["return makes it"]),
+    ("escape: name unchanged", ["name unchanged"], []),
+    ("renamed in a new map: no warning", ["n0 is now kick, and 1 fader"], ["update rigs"]),
+    ("Z on front in an opened map", ["rename front: front_"], []),
+    ("renamed in an opened map: the message starts update rigs and OSC",
+     ["update rigs and OSC: front is now x,", "and 1 fader with it"], []),
+    ("renamed in a new map after an opened one: no warning",
+     ["n0 is now kick, and 1 fader"], ["update rigs"]),
+    ("undo of cmd-n gives back that names may be relied on",
+     ["update rigs and OSC: x is now w, and", "1 fader with it"], []),
+    ("Z with no node selected: the picked fader", ["rename fader w: w_"], []),
+    ("Z with two nodes selected: refused",
+     ["select one node to rename it,", "or none to rename the fader"], []),
+)
+for name, want, unwanted in RENAME:
+    if name not in F:
+        problems.append("frame missing: " + name)
+        continue
+    s = said(name)
+    for w in want:
+        if w not in s:
+            problems.append(f"{name}: should say {w!r}")
+    for w in unwanted:
+        if w in s:
+            problems.append(f"{name}: should not say {w!r}")
+
 if problems:
     for p in problems:
         print("check_drawlog:", p)
     sys.exit(1)
 print("check_drawlog: two points both drawn, one point none")
+print("check_drawlog: Z renames; the outside warning only once names may be relied on")

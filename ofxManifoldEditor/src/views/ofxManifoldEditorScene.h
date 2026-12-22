@@ -61,6 +61,7 @@ struct Scene {
     // for ("new value", "value") and what has been typed.
     bool        typing = false;
     std::string typingPrompt;
+    std::string typingHint = "return makes it, esc cancels";   // what return does
     std::string typingLine;
     int       levelDrag     = -1;
     float     levelDragBase = 0.0f;

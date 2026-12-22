@@ -16,6 +16,7 @@
 // refused, and the message an editor would show -- as data, so a test can read
 // it and any front end can display it however it likes.
 
+#include "ofxManifoldEditorNames.h"
 #include "ofxManifoldEditorSelection.h"
 
 #include "authoring/ofxManifoldGrid.h"
@@ -358,6 +359,32 @@ public:
     // its own name.
     std::string levelLabel(NodeID node) const;
 
+    // ---- names (3B-6a-1) ------------------------------------------------------
+
+    // Z on a node: the node renamed, and with it the outputs it owns whose
+    // names are still its own (its name, or its name with -N or -N_M: that
+    // part is replaced and the ending kept). An output it owns under another
+    // name was named by hand and stays. Everything is checked first; if
+    // anything cannot be done, nothing is changed. Refused: an empty name, a
+    // space or # * , / ? [ ] { }, an ending that says a level, another node's
+    // name, an output's that is not its own, and any new name an output would
+    // take that is taken. The same name again changes nothing and is not an
+    // undo step. Ids, bindings, heights, values and owners stay as they were.
+    // `use` says whether names may be relied on outside; if so, and faders
+    // follow, the message starts "update rigs and OSC: ".
+    Result renameNode(NodeID node, const std::string& name, NameUse use);
+
+    // Z with no node selected: one output renamed, its owner staying. Refused
+    // as above, for an output: another output's name, a derived output's, a
+    // node's that is not its owner. Its own automatic name (its owner's name
+    // on level 1, else with -N for its level) is always allowed, and makes it
+    // follow its node again.
+    Result renameOutput(TargetID output, const std::string& name, NameUse use);
+
+    // Is this output's name not one its owner's name says (named by hand)?
+    // False for an output with no owner.
+    bool namedByHand(TargetID output) const;
+
     // y and h: each selected node's height on the current level steps by
     // 0.05, or 0.01 when `fine`, landing on the next multiple of the step
     // above the level's start, as fill does. All or nothing: refused, naming
@@ -444,6 +471,19 @@ private:
     // A node's own output on a level: the one recorded; if several, the one
     // it feeds there; if still not one, the lowest output number.
     TargetID ownOutputOn(NodeID node, LevelID level) const;
+
+    // Why `name` cannot go to an output, or nothing: another output not in
+    // `except` has it, a derived output has it, or a node that is not
+    // `owner` has it.
+    std::optional<std::string> nameClash(const std::string& name,
+                                         std::optional<NodeID> owner,
+                                         const std::vector<TargetID>& except) const;
+
+    // Why a node's followers cannot take their new names, or nothing: asked
+    // of every one before anything is changed.
+    std::optional<std::string> renameClash(
+        NodeID node, const std::vector<std::pair<TargetID, std::string>>& renames,
+        const std::vector<TargetID>& following) const;
 
     void afterOutputRemoved(TargetID t);
     void settleCurrentOutput();

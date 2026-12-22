@@ -152,6 +152,16 @@ float panelTop(float lh);
 // on, and one for node values when there are any (3A-10).
 float panelKeysTop(float lh, bool values);
 
+// The panel's message, laid on its two lines (3B-6a-1): wrapped at a space
+// where there is one, the second line ended with "..." if it still does not
+// fit. True if the whole message is there.
+bool wrapTwoLines(const std::string& message, std::size_t width,
+                  std::string& first, std::string& second);
+
+// The fewest characters a panel line holds: a column is at least
+// kKeyColumnChars wide, less the two the flow keeps back.
+constexpr std::size_t kLeastStatusChars = std::size_t(kKeyColumnChars) - 2;
+
 // The room the panel asks for beside the views: two key columns.
 constexpr float kPanelChars = 2.0f * kKeyColumnChars;
 

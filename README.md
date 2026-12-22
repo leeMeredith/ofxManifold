@@ -221,7 +221,20 @@ or two on what it is for and, when it would not act now, why. That is longer
 than one window, so it has pages -- left and right turn them, stopping at the
 ends -- and `?` again still hides every key, any other key or a click closes
 it. In both the map names each node as on the level shown (FL-2
-on level 2), as does the readout beside the point, its numbers first. With it a SuperCollider patch
+on level 2), as does the readout beside the point, its numbers first.
+**`Z` renames** the selected node, or the picked fader when no node is selected:
+it opens the typing line holding the name, return renames, escape leaves it. A
+node's faders that still carry its name (n3, n3-2, n3-2_2) follow it (drum, drum-2,
+drum-2_2); a fader you named yourself stays, and renaming it back to its own
+automatic name makes it follow again. A name may not be empty, hold a space or any
+of `# * , / ? [ ] { }` (the characters an OSC address cannot carry), or end in
+`-2` or `-2_3` (that means a level), and may not be another node's, fader's or
+derived output's. Nothing else changes -- not the bindings, heights, values, owners
+or channels -- and it is one undo step. A fader named by hand shows on the map
+as `n3: kick`. Once the map has been saved or opened, or a rig used on it or
+saved from it, a rename that leaves a fader's old name behind says so: a rig or
+receiver using that name will not find it. A map with a name that would now be
+refused (an older file's `front left`) still opens and saves as it is. With it a SuperCollider patch
 (`supercollider/manifold-receive.scd`) that builds a voice per output and
 plays it over headphones, and `receive.py`, a receiver with no dependencies.
 **On headphones the outputs are speakers in a room** (3B-3a): each placed
@@ -415,7 +428,7 @@ Vectors are classed by where their authority comes from:
 | `CROSS` | an independent implementation | the two disagree |
 | `SPEC` | a rule we invented | we are inconsistent with ourselves |
 
-1557 vectors across seventeen suites, plus 728 mutation gates that introduce known
+1557 vectors across seventeen suites, 344 hand-written checks of renaming in an eighteenth (`make test-names`), plus 754 mutation gates that introduce known
 faults and require each to be caught — because a suite that has never gone red
 is an assertion rather than a check. Each gate runs only the suites that compile
 the file it mutates, found by asking the compiler (`tests/gate.py`): a suite

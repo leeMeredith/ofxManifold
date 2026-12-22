@@ -156,8 +156,140 @@ TargetID Model::ownOutput(NodeID node) const {
 
 std::string Model::levelLabel(NodeID node) const {
     const TargetID own = ownOutput(node);
-    return own == InvalidTarget ? manifold_.node(node).name
-                                : mapping().targetName(own);
+    if (own == InvalidTarget) return manifold_.node(node).name;
+    // An output its node did not name is shown with the node: n3: kick.
+    if (namedByHand(own)) {
+        return manifold_.node(node).name + ": " + mapping().targetName(own);
+    }
+    return mapping().targetName(own);
+}
+
+bool Model::namedByHand(TargetID output) const {
+    const NodeID o = ownerOf(output);
+    if (o == InvalidNode || output >= mapping().targetCount()) return false;
+    return !outputNamedFor(manifold_.node(o).name, mapping().targetName(output));
+}
+
+// ---------------------------------------------------------------------------
+// names (3B-6a-1)
+// ---------------------------------------------------------------------------
+
+namespace {
+// First, and short: the message is wrapped to two lines of the panel's width,
+// and an ending would be the part cut off.
+const char* const kOutsideWarning = "update rigs and OSC: ";
+} // namespace
+
+std::optional<std::string> Model::nameClash(const std::string& name,
+                                            std::optional<NodeID> owner,
+                                            const std::vector<TargetID>& except) const {
+    const Mapping& room = mapping();
+    for (TargetID t = 0; t < room.targetCount(); ++t) {
+        if (room.targetName(t) != name) continue;
+        if (std::find(except.begin(), except.end(), t) != except.end()) continue;
+        return "a fader named " + name + " already exists";
+    }
+    for (const Aggregator& a : room.aggregators()) {
+        if (a.name == name) return "a derived output named " + name + " already exists";
+    }
+    const NodeID other = manifold_.findNode(name);
+    if (other != InvalidNode && !(owner && *owner == other)) {
+        return name + " is another node's name -- a fader can only share its own node's";
+    }
+    return std::nullopt;
+}
+
+std::optional<std::string> Model::renameClash(
+        NodeID node, const std::vector<std::pair<TargetID, std::string>>& renames,
+        const std::vector<TargetID>& following) const {
+    for (const auto& r : renames) {
+        if (const auto why = nameClash(r.second, node, following)) return why;
+    }
+    if (!map_.level(0).canRenameOutputs(renames)) {
+        return std::string("the faders cannot take those names");
+    }
+    return std::nullopt;
+}
+
+Result Model::renameNode(NodeID node, const std::string& name, NameUse use) {
+    if (node >= manifold_.nodeCount()) return refusal("no such node to rename", 2.5f);
+    const std::string old = manifold_.node(node).name;
+    // The same name again: nothing to check, nothing to change, no undo step.
+    if (name == old) {
+        Result r;
+        r.message = old + " keeps its name";
+        r.seconds = 2.0f;
+        return r;
+    }
+    if (const auto why = nameFault(name)) return refusal(*why, 3.0f);
+    if (manifold_.findNode(name) != InvalidNode) {
+        return refusal("a node named " + name + " already exists", 3.0f);
+    }
+    const Mapping& room = mapping();
+    for (TargetID t = 0; t < room.targetCount(); ++t) {
+        if (room.targetName(t) == name && ownerOf(t) != node) {
+            return refusal("a fader named " + name + " is not this node's", 3.0f);
+        }
+    }
+
+    // Who follows, and what each becomes; every new name is checked before
+    // anything is changed.
+    std::vector<std::pair<TargetID, std::string>> renames;
+    std::vector<TargetID> following;
+    for (TargetID t = 0; t < room.targetCount(); ++t) {
+        if (ownerOf(t) != node) continue;
+        if (const auto next = followerName(old, name, room.targetName(t))) {
+            renames.emplace_back(t, *next);
+            following.push_back(t);
+        }
+    }
+    // Everything is asked before anything is changed: the node and its
+    // faders are renamed together, or not at all.
+    if (const auto why = renameClash(node, renames, following)) {
+        return refusal(*why, 3.0f);
+    }
+
+    if (!manifold_.renameNode(node, name)) {
+        return refusal("could not rename " + old, 3.0f);
+    }
+    if (!map_.renameOutputs(renames)) {
+        return refusal("could not rename the faders of " + old, 3.0f);
+    }
+    std::string said = old + " is now " + name;
+    if (!renames.empty()) {
+        said += ", and " + std::to_string(renames.size())
+              + (renames.size() == 1 ? " fader" : " faders") + " with it";
+        if (use == NameUse::Relied) said = kOutsideWarning + said;
+    }
+    return changed(said, use == NameUse::Relied && !renames.empty() ? 5.0f : 2.5f);
+}
+
+Result Model::renameOutput(TargetID output, const std::string& name, NameUse use) {
+    if (output >= mapping().targetCount()) {
+        return refusal("no fader to rename", 2.5f);
+    }
+    const std::string old = mapping().targetName(output);
+    if (name == old) {
+        Result r;
+        r.message = "fader " + old + " keeps its name";
+        r.seconds = 2.0f;
+        return r;
+    }
+    const OutputOwner owner = map_.owner(output);
+    std::optional<std::string> automatic;
+    if (owner.node) {
+        automatic = automaticName(manifold_.node(*owner.node).name, owner);
+    }
+    if (const auto why = nameFault(name, automatic)) return refusal(*why, 3.0f);
+    if (const auto why = nameClash(name, owner.node, {output})) {
+        return refusal(*why, 3.0f);
+    }
+    if (!map_.renameOutputs({{output, name}})) {
+        return refusal("could not rename fader " + old, 3.0f);
+    }
+    std::string said = "fader " + old + " is now " + name;
+    if (use == NameUse::Relied) said = kOutsideWarning + said;
+    return changed(said, use == NameUse::Relied ? 5.0f : 2.5f);
 }
 
 // ---------------------------------------------------------------------------

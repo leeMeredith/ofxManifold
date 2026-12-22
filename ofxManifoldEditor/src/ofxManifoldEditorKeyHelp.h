@@ -31,6 +31,8 @@ const KeyHelpText kKeyHelp[] = {
      "Selects every node in the map. Use it before a change that should reach the whole map, such as raising or binding everything at once."},
     {"none",
      "Clears the selection so that no node is selected. Use it to start a new selection, or so that the next key touches nothing."},
+    {"rename",
+     "Renames the selected node, or the picked fader when no node is selected. Type the name and press return. A fader still named after its node follows it."},
     {"move",
      "Drag a selected node to move the whole selection together as one step, which undo takes back. A move that would break a region or leave the map is refused."},
     {"freehand",

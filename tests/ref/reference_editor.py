@@ -2064,6 +2064,9 @@ class Editor:
             ("place", mouse), ("box", mouse and nodes > 0),
             ("toggle", mouse and nodes > 0), ("all", nd and nodes > 0),
             ("none", nd and bool(sel)),
+            # 3B-6a-1: one node, or with none selected the picked fader
+            ("rename", nd and (len(sel) == 1
+                               or (not sel and self.current is not None))),
             ("move", mouse and nodes > 0), ("freehand", drag and grid_on),
             ("join", nd and len(sel) >= 3),
             ("joincells", nd and grid_on and len(sel) >= 3),

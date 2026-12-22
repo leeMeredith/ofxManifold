@@ -9,6 +9,7 @@
 // any window or text size.
 
 #include "ofApp.h"
+#include "ofxManifoldEditorFiles.h"
 
 #include <cstdio>
 
@@ -379,6 +380,67 @@ int main() {
     a.mouseReleased(sx(0.5f), sy(0.5f), 0);
     key('V');
     frame("V again: one listening point");
+
+    // round 3B-6a-1: Z renames. Appended, so every frame above is as it was.
+    // (tests/check_drawlog.py reads these frames by name.) A new map's names
+    // are private; once a file has been opened they may be relied on, and a
+    // rename that leaves faders behind says so; undoing cmd-n gives that back.
+    {
+        ofxManifold::editor::Model fileMap;
+        fileMap.loadExample();
+        ofxManifold::editor::savePair(fileMap, "build/drawlog_names");
+        auto typeName = [&](const std::string& s, int erase) {
+            for (int i = 0; i < erase; ++i) a.keyPressed(127);
+            for (char c : s) a.keyPressed(c);
+        };
+        cmdKey('n');
+        key('1');                                              // free grid
+        click(sx(0.30f), sy(0.30f));                           // place a node
+        click(sx(0.30f), sy(0.30f));                           // and select it
+        key('Z');
+        frame("Z on a new map's node: the typing line holds its name");
+        a.keyPressed(27);
+        frame("escape: name unchanged");
+        key('Z');
+        typeName("kick", 2);
+        a.keyPressed(13);
+        frame("renamed in a new map: no warning");
+
+        drawlogLoadPath() = "build/drawlog_names.json";
+        cmdKey('o');
+        drawlogLoadPath().clear();
+        click(sx(0.30f), sy(0.80f));                           // front
+        key('Z');
+        frame("Z on front in an opened map");
+        typeName("x", 5);
+        a.keyPressed(13);
+        frame("renamed in an opened map: the message starts update rigs and OSC");
+
+        cmdKey('n');
+        click(sx(0.30f), sy(0.30f));
+        click(sx(0.30f), sy(0.30f));
+        key('Z');
+        typeName("kick", 2);
+        a.keyPressed(13);
+        frame("renamed in a new map after an opened one: no warning");
+        cmdKey('z'); cmdKey('z'); cmdKey('z');                 // rename, place, new
+        click(sx(0.30f), sy(0.80f));
+        key('Z');
+        typeName("w", 1);
+        a.keyPressed(13);
+        frame("undo of cmd-n gives back that names may be relied on");
+
+        key(27);                                               // nothing selected
+        key('Z');
+        frame("Z with no node selected: the picked fader");
+        a.keyPressed(27);
+        click(sx(0.30f), sy(0.50f));                           // O
+        hold(OF_KEY_SHIFT);
+        click(sx(0.50f), sy(0.50f));                           // and E
+        release(OF_KEY_SHIFT);
+        key('Z');
+        frame("Z with two nodes selected: refused");
+    }
 
     std::fwrite(drawlog().data(), 1, drawlog().size(), stdout);
     return 0;
