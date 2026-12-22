@@ -3891,3 +3891,30 @@ uses. Auto-output off is as it was. New scripts: levels_mirror_example,
 _hand, _target, _foreign, _room, levels_remove_keeps. Now 1495 vectors (+6),
 684 mutation gates (+4; two reworded or re-anchored, see the report). The
 ROADMAP editor row is now "104 scripts, 1288 steps".
+
+### 3B-6i added: permanent ids, 2026-12-21
+
+Lee's idea; agreed 2026-12-21. Goes right before 3B-6a (renaming).
+
+- **Why**: names are both what is read and what links things. An output is
+  a node's own only because the names match, which left the example map
+  without curves, makes level numbers in output names go stale when a level
+  is inserted below, and makes a rename touch several things at once.
+- **Each map has one id of its own**, a long random one, never shown.
+- **Each node, output and level has a small number** inside its map, never
+  changed and never reused. Bindings use the numbers. Which node and level
+  an output belongs to is recorded, not read from its name.
+- **Node names become labels.** Output names keep their meaning BETWEEN
+  maps and rigs: maps blend by output name (D-013, example-blend,
+  blendMaps) and a rig is used on another map by name. Renaming an output
+  warns that another map or a rig using the old name will stop matching.
+- **Files**: a new version. Older maps open; they get ids, and ownership is
+  worked out from names one last time.
+- A recon comes first. It also prepares the map of maps.
+- **Order now**: 6h, 6e (`V`), 6i (ids), 6a (renaming), 6f (the tutorial).
+
+### 3B-6h settled: the key page has pages
+
+The whole text and a longer line for every key do not fit one window, so
+left and right turn pages; ? again hides all, as now; any other key or a
+click closes. A key that would not act now says why on the page.
