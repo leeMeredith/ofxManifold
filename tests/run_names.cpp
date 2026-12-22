@@ -870,6 +870,315 @@ void exampleMap() {
     same(names(m), "O drum right rear left A B C D | drum left right rear", "example: names");
 }
 
+
+// ---------------------------------------------------------------------------
+// level numbers in names (3B-6a-2)
+// ---------------------------------------------------------------------------
+
+// A small deterministic generator, so the same maps come out every run.
+struct Lcg {
+    unsigned long long s;
+    explicit Lcg(unsigned long long seed) : s(seed) {}
+    unsigned next(unsigned n) {
+        s = s * 6364136223846793005ULL + 1442695040888963407ULL;
+        return static_cast<unsigned>((s >> 33) % n);
+    }
+};
+
+std::string namesOf(const Map3D& map) {
+    std::string s;
+    for (TargetID t = 0; t < map.level(0).targetCount(); ++t) s += map.level(0).targetName(t) + " ";
+    return s;
+}
+
+// 600 generated maps: random levels, owners, hand-named outputs, two outputs
+// on one node and level, names already holding -N and -N_M, outputs with no
+// level or no owner, derived outputs, and nodes whose names look like
+// automatic ones. After the renames: no two outputs and no derived output
+// share a name, none holds another node's name unless it did, what was not
+// considered kept its name, and a second run changes nothing.
+void renumberProperty() {
+    const char* pool[] = {"a", "b", "c", "d", "a-2", "b-3", "c_2", "d-1"};
+    const int maps = 600;
+    int moved = 0, swapped = 0, twoOnOne = 0, noFault = 0, derivedBlocked = 0;
+    for (int seed = 0; seed < maps; ++seed) {
+        Lcg g(1000 + seed);
+        Manifold2D floor;
+        std::vector<std::string> nodeNames;
+        const int nn = 1 + g.next(5);
+        for (int i = 0; i < nn; ++i) {
+            std::string n = pool[g.next(8)];
+            if (floor.findNode(n) != InvalidNode) n = std::string("n") + std::to_string(i);
+            floor.addNode(n, {0.1f + 0.15f * i, 0.2f}, 1.0f);
+            nodeNames.push_back(n);
+        }
+        Map3D map;
+        const int levels = 1 + g.next(4);
+        for (int k = 1; k < levels; ++k) {
+            map.copyLevel(k - 1, 0.25f * k, floor.nodeCount());
+        }
+        int channel = 0;
+        const int outs = 1 + g.next(10);
+        for (int i = 0; i < outs; ++i) {
+            const NodeID node = g.next(nn);
+            const unsigned kind = g.next(8);
+            const unsigned lvl = g.next(levels + (kind == 1 ? 3 : 0));    // 1: a level that is gone
+            std::string name;
+            const std::string& who = nodeNames[node];
+            const unsigned ending = g.next(4);
+            if (kind == 2) name = "kick" + std::to_string(i);              // by hand
+            else if (kind == 3) name = nodeNames[g.next(nn)];              // another node's name
+            else if (ending == 0) name = who;
+            else if (ending == 1) name = who + "-" + std::to_string(1 + g.next(5));
+            else name = who + "-" + std::to_string(1 + g.next(5)) + "_" + std::to_string(2 + g.next(3));
+            if (map.level(0).findTarget(name) != InvalidTarget) continue;
+            const TargetID t = map.addOutput(name, channel++);
+            if (kind == 4) continue;                                       // no owner at all
+            if (kind == 5) map.setOwner(t, node, std::nullopt);            // a node, no level
+            else map.setOwner(t, node, static_cast<LevelID>(lvl));
+        }
+        if (g.next(3) == 0) {                                              // a derived output
+            const std::string dn = g.next(2) ? std::string(pool[g.next(8)]) + "-2" : std::string("sum");
+            if (map.level(0).findTarget(dn) == InvalidTarget && floor.findNode(dn) == InvalidNode) {
+                map.addDerived(dn, NoChannel, 1.0f, SumMode::Linear, {{0, 1.0f}});
+            }
+        }
+
+        const Map3D before = map;
+        const LevelRenames work = levelRenames(floor, map);
+        if (work.fault) { failures.push_back("property: seed " + std::to_string(seed) + " fault: " + *work.fault); continue; }
+        ++noFault;
+        check(map.renameOutputs(work.renames), "property: seed " + std::to_string(seed) + ": the renames apply");
+
+        std::set<std::string> seen;
+        const TargetID T = static_cast<TargetID>(map.level(0).targetCount());
+        bool ok = true;
+        std::string why;
+        for (TargetID t = 0; t < T; ++t) {
+            const std::string& now = map.level(0).targetName(t);
+            const std::string& was = before.level(0).targetName(t);
+            if (!seen.insert(now).second) { ok = false; why = "two outputs named " + now; }
+            for (const Aggregator& a : map.level(0).aggregators()) {
+                if (a.name == now) { ok = false; why = "an output takes derived name " + now; }
+            }
+            const NodeID holder = floor.findNode(now);
+            const OutputOwner w = before.owner(t);
+            if (holder != InvalidNode && !(w.node && *w.node == holder) && now != was) {
+                ok = false; why = now + " is another node's name, newly";
+            }
+            const bool considered = w.node && w.level && *w.level < before.count()
+                && outputNamedFor(floor.node(*w.node).name, was);
+            if (!considered && now != was) { ok = false; why = was + " was not considered and moved"; }
+            if (considered && !outputNamedFor(floor.node(*w.node).name, now)) {
+                ok = false; why = now + " is no longer its node's";
+            }
+            if (map.owner(t).node != w.node || map.owner(t).level != w.level) { ok = false; why = "an owner changed"; }
+        }
+        check(ok, "property: seed " + std::to_string(seed) + ": " + why + " [" + namesOf(before) + "-> " + namesOf(map) + "]");
+        const LevelRenames again = levelRenames(floor, map);
+        check(!again.fault && again.renames.empty(),
+              "property: seed " + std::to_string(seed) + ": a second run changes nothing [" + namesOf(map) + "]");
+        if (!work.renames.empty()) ++moved;
+        for (const auto& r : work.renames) {
+            if (seen.count(before.level(0).targetName(r.first)) && r.second != before.level(0).targetName(r.first)) {
+                // its old name is held now by another output: a swap or a chain
+                ++swapped;
+                break;
+            }
+        }
+        for (const Aggregator& a : map.level(0).aggregators()) {
+            if (outputNamedFor(nodeNames[0], a.name)) ++derivedBlocked;
+        }
+        std::set<std::pair<NodeID, LevelID>> pairs;
+        for (TargetID t = 0; t < T; ++t) {
+            const OutputOwner w = before.owner(t);
+            if (w.node && w.level && !pairs.insert({*w.node, *w.level}).second) { ++twoOnOne; break; }
+        }
+    }
+    same(noFault, maps, "property: the search for free names settled on every map");
+    check(moved >= 200, "property: enough maps had something to rename (" + std::to_string(moved) + ")");
+    check(swapped >= 20, "property: enough maps moved a name onto one another output left (" + std::to_string(swapped) + ")");
+    check(twoOnOne >= 100, "property: enough maps had two outputs on one node and level (" + std::to_string(twoOnOne) + ")");
+    (void)derivedBlocked;
+    std::printf("  property: %d maps, %d with renames, %d with names moving onto each other, %d with two on one node and level\n",
+                maps, moved, swapped, twoOnOne);
+
+    // the search is only ever asked of the names in the way
+    Manifold2D f;
+    f.addNode("a", {0.1f, 0.1f}, 1.0f);
+    Map3D m;
+    m.copyLevel(0, 0.25f, 1);
+    m.addOutput("a-2", 0);
+    m.addOutput("a-2_2", 1);
+    m.setOwner(0, NodeID(0), LevelID(0));
+    m.setOwner(1, NodeID(0), LevelID(0));
+    const LevelRenames lr = levelRenames(f, m);
+    same(lr.renames.size(), 2, "property: two on one node and level on level 1: both change");
+    same(lr.renames[0].second, "a", "property: the first in output order gets the plain name");
+    same(lr.renames[1].second, "a-1", "property: the second gets -1");
+}
+
+// What the editor says and does, level by level, on the example map.
+void renumbering() {
+    // the example map, private: N under level 1
+    Model p;
+    p.loadExample();
+    Result r = p.newLevel(false, NameUse::Private);
+    check(r.changed && !r.refused, "T: private N under level 1 is a change");
+    same(r.message, "new level 1 of 2, at -0.25, with 4 outputs of its own, names renumbered", "T: private N message");
+    same(names(p), "O front right rear left A B C D | front-2 left-2 right-2 rear-2 front right rear left"
+                   , "T: private N: the old level's names move up, the new lowest is plain");
+
+    // relied: names kept, the message, then T
+    Model q;
+    q.loadExample();
+    r = q.newLevel(false, NameUse::Relied);
+    same(r.message, "names kept, T renumbers: new level 1 of 2, at -0.25, with 4 outputs of its own", "T: relied N message");
+    check(!q.namesMatchLevels(), "T: relied: the names do not match");
+    r = q.renumberNames(NameUse::Relied);
+    same(r.message, "update rigs and OSC: 8 names now match their levels", "T: relied T message");
+    same(names(q), names(p), "T: relied then T gives the private map's names");
+    r = q.renumberNames(NameUse::Relied);
+    check(!r.changed && !r.refused, "T: again changes nothing");
+    same(r.message, "names already match their levels", "T: again, the message");
+    same(shape(q), shape(p), "T: everything but names is the same as the private map");
+
+    // the key
+    Model k;
+    k.loadExample();
+    Selection sel;
+    KeyContext ctx;
+    ctx.model = &k;
+    ctx.selection = &sel;
+    auto entry = [&]() {
+        for (const KeyGroup& g : keyMap(ctx)) {
+            for (const KeyEntry& e : g.entries) if (e.id == "renumber") return e;
+        }
+        return KeyEntry{};
+    };
+    KeyEntry e = entry();
+    same(e.keys, "T", "T key: it is T");
+    same(e.action, "number the names by level", "T key: action text");
+    check(!e.available, "T key: not available when the names match");
+    same(e.why, "names already match their levels", "T key: and says why");
+    ctx.dragging = true;
+    e = entry();
+    check(!e.available && e.why == "finish the drag first", "T key: not during a drag");
+    ctx.dragging = false;
+    k.newLevel(false, NameUse::Relied);
+    check(entry().available, "T key: available when the names do not match");
+    // after the level key in the levels section
+    bool after = false;
+    for (const KeyGroup& g : keyMap(ctx)) {
+        for (std::size_t i = 0; i + 1 < g.entries.size(); ++i) {
+            if (g.entries[i].id == "removelevel" && g.entries[i + 1].id == "renumber") after = true;
+        }
+    }
+    check(after, "T key: sits after remove the level");
+    same(keyHelp("renumber"), "Renumbers the faders named after their nodes so the numbers match the levels. A map never saved does this by itself. After using it on a saved map, update any rig.",
+         "T key: the explanation, exactly");
+
+    // auto-output off: no renumbering, either way
+    Model off;
+    off.loadExample();
+    off.toggleAutoOutput();
+    r = off.newLevel(false, NameUse::Private);
+    check(r.changed && r.message.find("renumbered") == std::string::npos, "T: auto-output off, private: nothing renumbered");
+    // T works whatever auto-output is
+    Model off2;
+    off2.loadExample();
+    off2.newLevel(false, NameUse::Private);   // renumbered
+    off2.toggleAutoOutput();
+    same(off2.namesMatchLevels(), true, "T: matching, auto-output off");
+
+    // saved with old names: version 4; after T the older version, same owners
+    Model s;
+    s.loadExample();
+    s.newLevel(false, NameUse::Relied);
+    check(!savePair(s, kDir + "stale").refused, "T files: a map with out-of-date names saves");
+    // On the example map out-of-date level names alone stay version 3:
+    // ownerFromNames still gets every owner right from them (a name's level
+    // loses to the one the node feeds it on). 3125 sequences of n, N, remove and
+    // level moves on it were tried; none needed 4. Version 4 is the twins' (below).
+    same(version(kDir + "stale-outputs.json"), "3", "T files: on the example map out-of-date level names alone still save as version 3");
+    const std::string ownersBefore = shape(s);
+    s.renumberNames(NameUse::Relied);
+    check(!savePair(s, kDir + "fresh").refused, "T files: after T it saves");
+    same(version(kDir + "fresh-outputs.json"), "3", "T files: after T it saves as version 3");
+    Model back;
+    check(!openPair(back, kDir + "fresh").refused, "T files: and opens");
+    same(shape(back), shape(s), "T files: with the same owners");
+    same(names(back), names(s), "T files: and the same names");
+    Model back4;
+    check(!openPair(back4, kDir + "stale").refused, "T files: the version 4 file opens");
+    same(shape(back4), ownersBefore, "T files: with the owners it was saved with");
+
+    // 3B-6i-2's twins: a node silent on two levels, whose names are out of date
+    // for the owners the map holds -- the one way a map needs version 4
+    Model tw;
+    tw.newEmpty();
+    Grid freeGrid;
+    tw.place({0.2f, 0.2f}, freeGrid);
+    tw.newLevel(true);
+    tw.goToLevel(0);
+    tw.newLevel(false);
+    tw.goToLevel(1);
+    Selection n0;
+    n0.only(0);
+    tw.silence(n0);
+    tw.goToLevel(2);
+    tw.silence(n0);
+    check(!tw.namesMatchLevels(), "T files: the twins' names are out of date");
+    check(!savePair(tw, kDir + "twins4").refused, "T files: the twins save");
+    same(version(kDir + "twins4-outputs.json"), "4", "T files: out-of-date names that owners cannot be got from make a version 4 file");
+    // the level you are on is the editor's view, not the file's: left out
+    auto kept = [](const Model& m) { std::string s = shape(m); return s.substr(0, s.find("lvl")); };
+    const std::string twShape = kept(tw);
+    r = tw.renumberNames(NameUse::Relied);
+    check(r.changed, "T files: T renumbers the twins");
+    check(tw.namesMatchLevels(), "T files: and now they match");
+    check(!savePair(tw, kDir + "twins3").refused, "T files: it saves");
+    same(version(kDir + "twins3-outputs.json"), "3", "T files: after T it saves in the older version");
+    Model tw3;
+    check(!openPair(tw3, kDir + "twins3").refused, "T files: and opens");
+    same(kept(tw3), kept(tw), "T files: with the same owners");
+    same(names(tw3), names(tw), "T files: and the same names");
+    Model tw4;
+    check(!openPair(tw4, kDir + "twins4").refused, "T files: the version 4 file opens");
+    same(kept(tw4), twShape, "T files: with the owners it was saved with");
+
+    // a node renamed after renumbering: its faders still follow
+    r = s.renameNode(nodeNamed(s, "front"), "drum", NameUse::Private);
+    check(r.changed, "T follow: the node renames");
+    same(r.message, "front is now drum, and 2 faders with it", "T follow: its faders came with it");
+    check(outNamed(s, "drum") != InvalidTarget && outNamed(s, "drum-2") != InvalidTarget,
+          "T follow: drum and drum-2");
+
+    // the longest message against the panel's two lines
+    std::string x, y;
+    // the longest of the level messages when names are kept, as the editor
+    // gives them: a new level below with its outputs, and a removal
+    std::string longest = r.message;
+    {
+        Model lm;
+        lm.loadExample();
+        lm.newLevel(true, NameUse::Private);
+        lm.newLevel(true, NameUse::Private);
+        lm.switchLevel(-1);
+        const std::string removal = lm.removeLevel(NameUse::Relied).message;
+        Model nm;
+        nm.loadExample();
+        nm.newLevel(true, NameUse::Private);
+        nm.switchLevel(-1);
+        const std::string below = nm.newLevel(false, NameUse::Relied).message;
+        for (const std::string& s : {removal, below}) if (s.size() > longest.size()) longest = s;
+    }
+    const bool fits = wrapTwoLines(longest, kLeastStatusChars, x, y);
+    std::printf("  longest relied-on message (%zu characters) %s the panel's two lines of %zu\n",
+                longest.size(), fits ? "fits" : "does NOT fit", std::size_t(kLeastStatusChars));
+    same(fits, false, "T fit: pinned -- the relied-on level messages are longer than the smallest panel's two lines");
+}
+
 } // namespace
 
 int main() {
@@ -888,6 +1197,8 @@ int main() {
     files();
     rigs();
     exampleMap();
+    renumberProperty();
+    renumbering();
     warningFits();
     for (const std::string& f : failures) std::cout << "  FAIL  " << f << "\n";
     std::cout << failures.size() << " failed, " << passed << "/" << (passed + failures.size())

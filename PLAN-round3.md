@@ -4031,3 +4031,33 @@ output was named by hand is "n3: kick". No file format changed. Tests are a new
 hand-written suite, tests/run_names.cpp (make test-names), plus drawlog frames
 for the window's side; 26 new mutation gates, 754 in all; 1 gate anchor updated.
 Report: docs/briefs/2026-12-22-3B-6a-1-build-report.md.
+
+
+### 3B-6a-2 done, 2026-12-22
+
+Level numbers in names. Core: ownOutputOnLevel and levelRenames in
+mapping/ofxManifoldOwners.h -- one pure function that works out the renames
+from the floor plan and the map (considered: an output with a recorded node and
+level, named for that node; two on one node and level: ownOutputOn's choice
+gets the plain name, the rest the next choices in output order; a name held by
+what is not renamed is skipped; names being renamed hold nothing, so they may
+swap; a search that could not settle returns a fault instead of looping).
+Model: newLevel(above, NameUse), removeLevel(NameUse), renumberNames(NameUse),
+namesMatchLevels; the older forms are unchanged. Private with auto-output on
+renumbers in the same undo step (", names renumbered" when an output that was
+already there changed); relied on keeps the names and the message starts
+"names kept, T renumbers: "; auto-output off renumbers nothing. T (id
+"renumber", after remove the level) works whatever auto-output is. The app
+passes its NameUse to all three. No file format changed.
+Tests: the Python reference now has Z's renames and works out its own
+(Editor.level_renames); 18 new editor scripts (143, was 125), the existing
+expected results unchanged except the 49 key lines, which gained renumber;
+run_names.cpp gained a property test over 600 seeded maps and the messages,
+the key, the files and the panel fit (2206 checks). 10 new gates, 764 in all;
+2 anchors updated (the own-output choice moved to Owners.h; the fader warning
+anchor now includes the line before it).
+Findings: a map whose names alone are out of date still saves as version 3 --
+version 4 comes from the twins (a node silent on two levels), which T makes
+version 3 again; the relied-on messages are longer than the smallest panel's
+two lines (the longest, 75 characters, against 60). Report:
+docs/briefs/2026-12-22-3B-6a-2-build-report.md.

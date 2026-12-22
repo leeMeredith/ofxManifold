@@ -336,6 +336,15 @@ public:
     // nodes, if any copy would pass a level next to it.
     Result newLevel(bool above);
 
+    // The same, and the names follow the levels (3B-6a-2). While names are
+    // private (NameUse::Private) and auto-output is on, the automatic names
+    // are renumbered in the same step (front-2 moves up to front-3 when a
+    // level goes in below it), and the message says so if an output that was
+    // already there was renamed. With auto-output off nothing is renamed.
+    // Relied on, nothing is renamed; if the names then do not match their
+    // levels the message starts "names kept, T renumbers: ".
+    Result newLevel(bool above, NameUse use);
+
     // The node whose own output this is, as RECORDED (3B-6i-1), else
     // InvalidNode: an output made with o, or one whose node was deleted, has
     // none. Link lines land on it, and a new level redirects links to it
@@ -449,6 +458,18 @@ public:
     // Refused for the only level.
     Result removeLevel();
 
+    // The same, with the names following the levels as newLevel(above, use).
+    Result removeLevel(NameUse use);
+
+    // T: the automatic names renumbered so they match the levels, whatever
+    // auto-output is. Names given by hand never change. Says how many
+    // changed ("update rigs and OSC: " in front when relied on); with none to
+    // change it says so and is not an undo step.
+    Result renumberNames(NameUse use);
+
+    // Do the automatic names already match the levels? (T has nothing to do.)
+    bool namesMatchLevels() const;
+
     // ---- queries -----------------------------------------------------------
 
     std::string freshName() const;
@@ -532,6 +553,7 @@ private:
                                const Grid& grid);
     Result unshapeUnchecked(const Selection& sel);
     Result newLevelUnchecked(bool above);
+    Result settleNames(Result done, NameUse use, std::size_t existing);
     Result raiseUnchecked(const Selection& sel, int direction, bool fine);
     Result moveLevelUnchecked(LevelID k, float base);
     Result matchHeightsUnchecked(const Selection& sel);

@@ -227,6 +227,10 @@ std::vector<KeyGroup> keyMap(const KeyContext& ctx) {
                                      : "the selected nodes are over their columns")),
         entry("removelevel", "cmd-delete", "remove the level",
               !drag && levels > 1, unlessDrag("the only level")),
+        // T (3B-6a-2): the automatic names renumbered to match the levels.
+        entry("renumber", "T", "number the names by level",
+              !drag && !m.namesMatchLevels(),
+              unlessDrag("names already match their levels")),
         entry("view3d", "cmd-3", "3D view on or off", true, ""),
     }, {}});
 

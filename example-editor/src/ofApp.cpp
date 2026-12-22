@@ -678,6 +678,7 @@ std::string ofApp::keyId(int key) const {
     case ';': case ':': case '\'': case '"':        return "stepvalue";
     case 'z':                                       return "editvalue";
     case 'Z':                                       return "rename";
+    case 'T':                                       return "renumber";
     case '?':                                       return "keysheet";
     default:                                        return "";
     }
@@ -1003,7 +1004,8 @@ void ofApp::keyPressed(int key) {
     }
     if (id == "newlevel") {
         const bool above = (key == 'n');
-        act("new level", [above](Model& m) { return m.newLevel(above); });
+        const NameUse use = nameUse;
+        act("new level", [above, use](Model& m) { return m.newLevel(above, use); });
         return;
     }
     // y up, h down: y sits above h on the keyboard. Shift for fine steps,
@@ -1106,7 +1108,13 @@ void ofApp::keyPressed(int key) {
         return;
     }
     if (id == "removelevel") {
-        act("remove level", [](Model& m) { return m.removeLevel(); });
+        const NameUse use = nameUse;
+        act("remove level", [use](Model& m) { return m.removeLevel(use); });
+        return;
+    }
+    if (id == "renumber") {
+        const NameUse use = nameUse;
+        act("number the names", [use](Model& m) { return m.renumberNames(use); });
         return;
     }
     if (id == "view3d") {

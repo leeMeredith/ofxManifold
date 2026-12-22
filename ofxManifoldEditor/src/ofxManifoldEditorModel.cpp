@@ -100,23 +100,7 @@ void Model::deriveOwners(const std::vector<TargetID>& which) {
 // recorded as that node's on that level; if several, the one the node feeds
 // on that level; if that is still not one, the lowest output number.
 TargetID Model::ownOutputOn(NodeID node, LevelID level) const {
-    if (level >= map_.count()) return InvalidTarget;
-    const Mapping& lv = map_.level(level);
-    std::vector<TargetID> mine;
-    for (TargetID t = 0; t < lv.targetCount(); ++t) {
-        const OutputOwner o = map_.owner(t);
-        if (o.node && *o.node == node && o.level && *o.level == level) {
-            mine.push_back(t);
-        }
-    }
-    if (mine.empty()) return InvalidTarget;
-    for (TargetID t : mine) {
-        for (std::size_t i = 0; i < lv.linkCount(node); ++i) {
-            const Link& l = lv.link(node, i);
-            if (l.kind == DestKind::Output && l.id == t) return t;
-        }
-    }
-    return mine.front();
+    return ownOutputOnLevel(map_, node, level);
 }
 
 std::vector<OutputPlace> Model::outputPlaces() const {
@@ -290,6 +274,80 @@ Result Model::renameOutput(TargetID output, const std::string& name, NameUse use
     std::string said = "fader " + old + " is now " + name;
     if (use == NameUse::Relied) said = kOutsideWarning + said;
     return changed(said, use == NameUse::Relied ? 5.0f : 2.5f);
+}
+
+// ---------------------------------------------------------------------------
+// level numbers in names (3B-6a-2)
+// ---------------------------------------------------------------------------
+
+bool Model::namesMatchLevels() const {
+    const LevelRenames work = levelRenames(manifold_, map_);
+    return !work.fault && work.renames.empty();
+}
+
+Result Model::renumberNames(NameUse use) {
+    const LevelRenames work = levelRenames(manifold_, map_);
+    if (work.fault) {
+        return refusal("could not renumber the names: " + *work.fault, 3.0f);
+    }
+    if (work.renames.empty()) {
+        Result r;
+        r.message = "names already match their levels";
+        r.seconds = 2.0f;
+        return r;
+    }
+    if (!map_.renameOutputs(work.renames)) {
+        return refusal("the faders cannot take the renumbered names", 3.0f);
+    }
+    const std::size_t n = work.renames.size();
+    std::string said = n == 1 ? std::string("1 name now matches its level")
+                              : std::to_string(n) + " names now match their levels";
+    if (use == NameUse::Relied) said = kOutsideWarning + said;
+    return changed(said, use == NameUse::Relied ? 5.0f : 2.5f);
+}
+
+// After a level was added or removed: private names are renumbered with it
+// (one step), relied-on names are kept and the message says so. Outputs at or
+// past `existing` were made by this very change and do not count as renamed.
+Result Model::settleNames(Result done, NameUse use, std::size_t existing) {
+    if (!done.changed) return done;
+    const LevelRenames work = levelRenames(manifold_, map_);
+    if (work.fault) return refusal("could not renumber the names: " + *work.fault, 3.0f);
+    if (work.renames.empty()) return done;
+    if (use == NameUse::Relied) {
+        done.message = "names kept, T renumbers: " + done.message;
+        done.seconds = std::max(done.seconds, 4.0f);
+        return done;
+    }
+    if (!autoOutput_) return done;
+    if (!map_.renameOutputs(work.renames)) {
+        return refusal("the faders cannot take the renumbered names", 3.0f);
+    }
+    for (const auto& r : work.renames) {
+        if (r.first < existing) {
+            done.message += ", names renumbered";
+            break;
+        }
+    }
+    return done;
+}
+
+Result Model::newLevel(bool above, NameUse use) {
+    const std::size_t existing = mapping().targetCount();
+    const Model before = *this;
+    Result r = soundly([&] { return settleNames(newLevelUnchecked(above), use, existing); });
+    if (r.refused) *this = before;
+    return r;
+}
+
+Result Model::removeLevel(NameUse use) {
+    const Model before = *this;
+    Result r = soundly([&] {
+        Result done = removeLevelUnchecked();
+        return settleNames(std::move(done), use, mapping().targetCount());
+    });
+    if (r.refused) *this = before;
+    return r;
 }
 
 // ---------------------------------------------------------------------------

@@ -351,7 +351,22 @@ it is copied from: a node that feeds its own output gets one of its own there
 stays silent, so every level puts out its own numbers -- what they drive is up
 to what they are connected to; ↑ and ↓ move between them; `y` and `h` raise and
 lower the selected nodes on the current level (shift for fine steps), refused if
-a node would reach the next level; ⌘⌫ removes a level. A column of dots beside
+a node would reach the next level; ⌘⌫ removes a level. **The numbers in the
+names follow the levels** (3B-6a-2): the faders named after a node are `front`
+on level 1, `front-2` on level 2, `front-3` on level 3. Until a map has been
+saved, opened from a file, or used with a rig, nothing outside can rely on its
+names, so `n`, `N` and ⌘⌫ renumber them as they go (a level put in below
+`front-2` makes the new one `front-2` and the old one `front-3`; `N` under
+level 1 makes the new lowest plain `front`) and the message says "names
+renumbered". Afterwards names are kept, since a rig or receiver may use them,
+and the message starts "names kept, T renumbers:". **`T` renumbers them**
+when you choose -- the key is offered only when some name does not match its
+level -- says how many changed (with the outside warning once names may be
+relied on), and undo restores them; with nothing to do it says so and is not
+an undo step. A fader you named yourself, a derived output and one made with `o`
+never change, and nor does one whose level was removed but is still fed from
+another; if a name is taken by one of those the next free ending is used
+(`front-2_2`). With auto-output off a level change renumbers nothing. A column of dots beside
 the map shows the levels and which one you are on, and a raised node shows its
 offset. Click a dot to go to that level; drag it to move the whole level, its
 start and every node on it, closer to or further from its neighbours -- or `i`
@@ -428,7 +443,7 @@ Vectors are classed by where their authority comes from:
 | `CROSS` | an independent implementation | the two disagree |
 | `SPEC` | a rule we invented | we are inconsistent with ourselves |
 
-1557 vectors across seventeen suites, 344 hand-written checks of renaming in an eighteenth (`make test-names`), plus 754 mutation gates that introduce known
+1575 vectors across seventeen suites, 2206 hand-written checks of renaming and renumbering in an eighteenth (`make test-names`, which includes a property test of the renumbering over 600 generated maps), plus 764 mutation gates that introduce known
 faults and require each to be caught — because a suite that has never gone red
 is an assertion rather than a check. Each gate runs only the suites that compile
 the file it mutates, found by asking the compiler (`tests/gate.py`): a suite

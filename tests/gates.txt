@@ -3774,7 +3774,7 @@ find:     deriveOwners(added);
 replace:     added.clear(); for (TargetID t = 0; t < mapping().targetCount(); ++t) added.push_back(t); deriveOwners(added);
 
 gate: Two own outputs on one level: the lowest, not the one it feeds
-file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+file: src/mapping/ofxManifoldOwners.h
 find:             if (l.kind == DestKind::Output && l.id == t) return t;
 replace:             if (false) return t;
 
@@ -3945,8 +3945,8 @@ nl: yes
 
 gate: Rename outputs: the outside warning is missing for a fader
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
-find:     if (use == NameUse::Relied) said = kOutsideWarning + said;\n    return changed(said, use == NameUse::Relied ? 5.0f : 2.5f);
-replace:     return changed(said, use == NameUse::Relied ? 5.0f : 2.5f);
+find:     std::string said = "fader " + old + " is now " + name;\n    if (use == NameUse::Relied) said = kOutsideWarning + said;
+replace:     std::string said = "fader " + old + " is now " + name;
 nl: yes
 
 gate: Rename outputs: its own automatic name is refused
@@ -4037,4 +4037,66 @@ gate: Rename rigs: the outputs are not renamed
 file: src/mapping/ofxManifoldMapping.h
 find:             targetNames_[r.first] = r.second;
 replace:             targetNames_[r.first] = targetNames_[r.first];
+nl: yes
+
+# ---- 3B-6a-2: level numbers in names ----
+
+gate: Renumber: a hand-named output is renumbered
+file: src/mapping/ofxManifoldOwners.h
+find:         if (!outputNamedFor(floor.node(*o.node).name, room.targetName(t))) continue;
+replace:         if (false) continue;
+nl: yes
+
+gate: Renumber: a relied-on map is renumbered by itself
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     if (use == NameUse::Relied) {\n        done.message = "names kept, T renumbers: " + done.message;
+replace:     if (false) {\n        done.message = "names kept, T renumbers: " + done.message;
+nl: yes
+
+gate: Renumber: a private map is not renumbered
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     if (!autoOutput_) return done;\n    if (!map_.renameOutputs(work.renames)) {
+replace:     if (true) return done;\n    if (!map_.renameOutputs(work.renames)) {
+nl: yes
+
+gate: Renumber: swapped names are lost (a name being renamed still holds it)
+file: src/mapping/ofxManifoldOwners.h
+find:         if (!considered[t]) taken.insert(room.targetName(t));
+replace:         taken.insert(room.targetName(t));
+nl: yes
+
+gate: Renumber: swapped names are doubled (a name given out is not remembered)
+file: src/mapping/ofxManifoldOwners.h
+find:             taken.insert(name);\n            if (name != room.targetName(g.members[j])) {
+replace:             if (name != room.targetName(g.members[j])) {
+nl: yes
+
+gate: Renumber: level 1 is given a number
+file: src/mapping/ofxManifoldOwners.h
+find:         if (i == 0) return who;\n        return who + "-1"
+replace:         if (i == 0) return who + "-1";\n        return who + "-1"
+nl: yes
+
+gate: Renumber: the outside warning is missing on T
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     if (use == NameUse::Relied) said = kOutsideWarning + said;\n    return changed(said, use == NameUse::Relied ? 5.0f : 2.5f);\n}\n\n// After a level was added
+replace:     return changed(said, use == NameUse::Relied ? 5.0f : 2.5f);\n}\n\n// After a level was added
+nl: yes
+
+gate: Renumber: renamed with auto-output off
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:     if (!autoOutput_) return done;\n    if (!map_.renameOutputs(work.renames)) {
+replace:     if (!map_.renameOutputs(work.renames)) {
+nl: yes
+
+gate: Renumber: T with nothing to do is an undo step
+file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
+find:         r.message = "names already match their levels";
+replace:         r.message = "names already match their levels"; r.changed = true;
+nl: yes
+
+gate: Renumber: T is offered when the names already match
+file: ofxManifoldEditor/src/ofxManifoldEditorKeys.cpp
+find:               !drag && !m.namesMatchLevels(),
+replace:               !drag,
 nl: yes

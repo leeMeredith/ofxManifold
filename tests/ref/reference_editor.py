@@ -2095,7 +2095,10 @@ class Editor:
             ("thislevel", nd), ("shape", nd and len(sel) >= 2),
             ("unshape", nd and any(self.off(self.cur, n) != (0.0, 0.0)
                                    for n in sel)),
-            ("removelevel", nd and len(self.levels) > 1), ("view3d", True),
+            ("removelevel", nd and len(self.levels) > 1),
+            # 3B-6a-2: T when some automatic name does not match its level
+            ("renumber", nd and bool(self.level_renames())),
+            ("view3d", True),
             # round 3A-7
             ("newvalue", nd), ("pickvalue", nd and bool(self.defs)),
             ("stepvalue", nd and bool(self.defs) and bool(sel)),
@@ -2201,6 +2204,226 @@ class Editor:
         return b["out"] if b["kind"] == "output" else None
 
     # ---- the state, canonically ----------------------------------------
+    # ---- round 3B-6a-1: names (restated from the plan) ---------------------
+    FORBIDDEN = " #*,/?[]{}"
+    WARNING = "update rigs and OSC: "
+
+    @staticmethod
+    def level_ending(name):
+        m = re.search(r"-\d+(?:_\d+)?$", name)
+        return m.group(0) if m else None
+
+    def name_fault(self, name, automatic=None):
+        if not name:
+            return "a name cannot be empty"
+        if any(c in self.FORBIDDEN for c in name):
+            return "a name cannot hold a space or any of # * , / ? [ ] { }"
+        if automatic is not None and name == automatic:
+            return None
+        e = self.level_ending(name)
+        if e:
+            return f"a name ending in {e} means a level"
+        return None
+
+    def name_clash(self, name, owner, following):
+        """Why an output cannot take this name, or None."""
+        if any(o[0] == name and o[0] not in following for o in self.outputs):
+            return f"a fader named {name} already exists"
+        if any(d[0] == name for d in self.derived):
+            return f"a derived output named {name} already exists"
+        if name in self.names() and name != owner:
+            return (f"{name} is another node's name -- a fader can only "
+                    f"share its own node's")
+        return None
+
+    def final_names_ok(self, renames):
+        final = {o[0]: o[0] for o in self.outputs}
+        for old, new in renames:
+            final[old] = new
+        vals = list(final.values())
+        if len(set(vals)) != len(vals):
+            return False
+        return not any(new == d[0] for _old, new in renames
+                       for d in self.derived)
+
+    def apply_output_renames(self, ren):
+        """{old: new}, all at once (so names may swap), on every level: the
+        outputs, their owners, their links, the derived outputs' sources, the
+        picked and selected outputs. Ids, channels, trims and owners stay."""
+        def f(n):
+            return ren.get(n, n)
+        self.outputs = [[f(o[0])] + list(o[1:]) for o in self.outputs]
+        self.rec = {f(o): v for o, v in self.rec.items()}
+        for lv in self.levels:
+            lv["links"] = {n: [(l[0], f(l[1]) if l[0] == "out" else l[1])
+                               + tuple(l[2:]) for l in ls]
+                           for n, ls in lv["links"].items()}
+        self.derived = [[d[0], d[1],
+                         [(">" + f(s[1:])) if s.startswith(">") else s
+                          for s in d[2]]] + list(d[3:]) for d in self.derived]
+        if self.current is not None:
+            self.current = f(self.current)
+        self.out_sel = [f(o) for o in self.out_sel]
+
+    def rename_node_everywhere(self, old, new):
+        def f(n):
+            return new if n == old else n
+        self.nodes = [[f(n), p] for n, p in self.nodes]
+        self.regions = [tuple(f(n) for n in r) for r in self.regions]
+        for lv in self.levels:
+            lv["heights"] = {f(n): h for n, h in lv["heights"].items()}
+            if "places" in lv:
+                lv["places"] = {f(n): d for n, d in lv["places"].items()}
+            lv["links"] = {f(n): ls for n, ls in lv["links"].items()}
+            lv["values"] = {(v, f(n)): x for (v, n), x in lv["values"].items()}
+        self.rec = {o: (f(nd) if nd is not None else None, lv)
+                    for o, (nd, lv) in self.rec.items()}
+        self.derived = [[d[0], d[1], [s if s.startswith(">") else f(s)
+                                       for s in d[2]]] + list(d[3:])
+                        for d in self.derived]
+
+    def rename_node(self, old, new, use):
+        if old not in self.names():
+            return (0, 1, "no such node to rename")
+        if new == old:
+            return (0, 0, f"{old} keeps its name")
+        why = self.name_fault(new)
+        if why:
+            return (0, 1, why)
+        if new in self.names():
+            return (0, 1, f"a node named {new} already exists")
+        if any(o[0] == new and self.owner(o[0]) != old for o in self.outputs):
+            return (0, 1, f"a fader named {new} is not this node's")
+        renames, following = [], []
+        for o in self.outputs:
+            if self.owner(o[0]) != old or not self.owns(old, o[0]):
+                continue
+            renames.append((o[0], new + o[0][len(old):]))
+            following.append(o[0])
+        for _o, nm in renames:
+            why = self.name_clash(nm, old, following)
+            if why:
+                return (0, 1, why)
+        if not self.final_names_ok(renames):
+            return (0, 1, "the faders cannot take those names")
+        self.rename_node_everywhere(old, new)
+        self.apply_output_renames(dict(renames))
+        msg = f"{old} is now {new}"
+        if renames:
+            msg += (f", and {len(renames)} fader"
+                    + ("" if len(renames) == 1 else "s") + " with it")
+            if use:
+                msg = self.WARNING + msg
+        return (1, 0, msg)
+
+    def rename_output(self, old, new, use):
+        if old not in self.out_names():
+            return (0, 1, "no fader to rename")
+        if new == old:
+            return (0, 0, f"fader {old} keeps its name")
+        nd, lv = self.rec.get(old, (None, None))
+        auto = None
+        if nd is not None and lv is not None:
+            auto = self.level_output(nd, lv)
+        why = self.name_fault(new, auto)
+        if why:
+            return (0, 1, why)
+        why = self.name_clash(new, nd, [old])
+        if why:
+            return (0, 1, why)
+        if not self.final_names_ok([(old, new)]):
+            return (0, 1, "could not rename fader " + old)
+        self.apply_output_renames({old: new})
+        msg = f"fader {old} is now {new}"
+        return (1, 0, (self.WARNING + msg) if use else msg)
+
+    # ---- round 3B-6a-2: level numbers in names -----------------------------
+
+    @staticmethod
+    def level_choice(who, k, i):
+        """The i-th name node `who` may take on level k (0-based), best
+        first: its automatic name, then that with _2, _3 ...; on level 1 the
+        node's name, then -1, -1_2, -1_3 ..."""
+        if k == 0:
+            return who if i == 0 else (f"{who}-1" if i == 1 else f"{who}-1_{i}")
+        a = f"{who}-{k + 1}"
+        return a if i == 0 else f"{a}_{i + 1}"
+
+    def level_renames(self):
+        """{output: new name} for the names that must change so the numbers
+        match the levels. Considered: an output recorded with a node AND a
+        level, named for that node. Of two on one node and level, the one
+        own_output_on chooses (else the first) has the plain name, the rest
+        the next choices in output order. A name held by what is not being
+        renamed -- an output not considered, a derived output, another node --
+        is skipped. Names being renamed hold nothing, so they may swap."""
+        cons = []
+        for o in self.outputs:
+            nd, lv = self.rec.get(o[0], (None, None))
+            if nd is None or lv is None or lv >= len(self.levels):
+                continue
+            if self.owns(nd, o[0]):
+                cons.append(o[0])
+        taken = ({o[0] for o in self.outputs if o[0] not in cons}
+                 | {d[0] for d in self.derived})
+        nodes = set(self.names())
+        groups = []
+        for o in cons:
+            if self.rec[o] not in groups:
+                groups.append(self.rec[o])
+        ren = {}
+        for nd, lv in groups:
+            members = [o for o in cons if self.rec[o] == (nd, lv)]
+            pick = self.own_output_on(nd, lv)
+            if pick in members:
+                members.remove(pick)
+                members.insert(0, pick)
+            for j, out in enumerate(members):
+                i = j
+                while True:
+                    c = self.level_choice(nd, lv, i)
+                    if c not in taken and (c not in nodes or c == nd):
+                        break
+                    i += 1
+                taken.add(c)
+                if c != out:
+                    ren[out] = c
+        return ren
+
+    def renumber(self, use):
+        ren = self.level_renames()
+        if not ren:
+            return (0, 0, "names already match their levels")
+        self.apply_output_renames(ren)
+        msg = ("1 name now matches its level" if len(ren) == 1
+               else f"{len(ren)} names now match their levels")
+        return (1, 0, (self.WARNING + msg) if use else msg)
+
+    def settle_names(self, res, use, existing):
+        """After a level went in or out: private names follow the levels in
+        the same step; relied-on names are kept, and the message says so."""
+        if not res[0]:
+            return res
+        ren = self.level_renames()
+        if not ren:
+            return res
+        if use:
+            return (res[0], res[1], "names kept, T renumbers: " + res[2])
+        if not self.auto:
+            return res
+        self.apply_output_renames(ren)
+        if any(o in existing for o in ren):
+            return (res[0], res[1], res[2] + ", names renumbered")
+        return res
+
+    def new_level_named(self, above, use):
+        existing = set(self.out_names())
+        return self.settle_names(self.new_level(above), use, existing)
+
+    def remove_level_named(self, use):
+        res = self.remove_level()
+        return self.settle_names(res, use, set(self.out_names()))
+
     def dump(self):
         parts = ["N " + " ".join(f"{n}@{fmt(p[0])},{fmt(p[1])}"
                                  for n, p in self.nodes),
@@ -2272,6 +2495,9 @@ LABELS = {"place": "place", "join": "join", "unjoin": "unjoin",
           "derivedafter": "derived output", "userig": "use rig",
           "newlevel": "new level", "raise": "height",
           "removelevel": "remove level", "movelevel": "move level",
+          "newlevelnamed": "new level", "removelevelnamed": "remove level",
+          "renumber": "number the names", "renamenode": "rename",
+          "renameoutput": "rename",
           "steplevel": "move level", "match": "height",
           "flatten": "height", "newvalue": "new value", "editvalue": "value",
           "layout": "lay out", "layoutnodes": "lay out the nodes",
@@ -2333,6 +2559,12 @@ class Script:
             self.future = []
         return res
 
+    def rename_node(self, old, new, use):
+        res = self.ed.rename_node(old, new, use)
+        if res[0]:
+            self.sel[:] = [new if n == old else n for n in self.sel]
+        return res
+
     def history(self, op):
         import copy
         src, dst = (self.past, self.future) if op == "undo" \
@@ -2392,6 +2624,11 @@ class Script:
             "newlevel": lambda: e.new_level(args[0] > 0),
             "raise":    lambda: e.raise_nodes(s, args[0], args[1]),
             "removelevel": e.remove_level,
+            "newlevelnamed": lambda: e.new_level_named(args[0] > 0, args[1]),
+            "removelevelnamed": lambda: e.remove_level_named(args[0]),
+            "renumber": lambda: e.renumber(args[0]),
+            "renamenode": lambda: self.rename_node(args[0], args[1], args[2]),
+            "renameoutput": lambda: e.rename_output(args[0], args[1], args[2]),
             "golevel":  lambda: e.go_level(args[0]),
             "newvalue": lambda: e.new_value(args[0]),
             "editvalue": lambda: e.edit_value(args[0]),
@@ -2413,7 +2650,8 @@ class Script:
         # 3B-5d: on a shaped map, a change to heights, levels or regions that
         # leaves a slice broken is undone whole, and refused.
         if op in ("newlevel", "raise", "movelevel", "steplevel", "match",
-                  "flatten", "removelevel", "join", "joincells", "layout",
+                  "flatten", "removelevel", "newlevelnamed",
+                  "removelevelnamed", "join", "joincells", "layout",
                   "layoutnodes") and e.is_shaped():
             import copy
             before = copy.deepcopy(e)
@@ -2464,6 +2702,12 @@ class Script:
             argtxt = f" {args[0]} {1 if args[1] else 0}"
         elif op == "newlevel":
             argtxt = f" {args[0]}"
+        elif op == "newlevelnamed":
+            argtxt = f" {args[0]} {args[1]}"
+        elif op in ("removelevelnamed", "renumber"):
+            argtxt = f" {args[0]}"
+        elif op in ("renamenode", "renameoutput"):
+            argtxt = f" {args[0]} {args[1]} {args[2]}"
         elif op in ("savepair", "openpair", "legacypair", "maponly",
                     "badoutputs", "saverig", "userig"):
             argtxt = f" {args[0]}"
@@ -3523,6 +3767,7 @@ def build():
     build_curves(out)
     build_own(out)
     build_owners(out)
+    build_renumber(out)
     build_cells(out)
     return out
 
@@ -5086,6 +5331,256 @@ def build_owners(out):
     t.do("undo")
     t.do("silence")
     t.do("clear")
+    t.end()
+
+
+def build_renumber(out):
+    out.append("#" + "-" * 68)
+    out.append("# ROUND 3B-6a-2: LEVEL NUMBERS IN NAMES. The reference works out its")
+    out.append("# own renames (Editor.level_renames); newlevelnamed, removelevelnamed")
+    out.append("# and renumber take 0 for names nobody can rely on yet, 1 for names")
+    out.append("# that may be relied on. renamenode and renameoutput are 3B-6a-1's Z.")
+    out.append("#" + "-" * 68)
+
+    def names_of(t):
+        return [o[0] for o in t.ed.outputs]
+
+    # -- Z, the 3B-6a-1 renames, with a few vectors of its own --
+    t = Script(out, "renumber_z_renames",
+               "3B-6a-1 in the reference: Z renames a node (its faders still "
+               "named after it go with it) or a fader (its node stays); names "
+               "may be relied on outside, a hand-named fader stays, refusals "
+               "change nothing, undo and redo are one step")
+    t.do("example")
+    t.do("renamenode", "front", "drum", 0)
+    t.owners()
+    t.do("renamenode", "drum", "drum", 0)
+    t.do("renamenode", "left", "lefty", 1)
+    t.do("renameoutput", "right", "kick", 0)
+    t.do("renamenode", "right", "rt", 0)
+    t.do("renameoutput", "kick", "right", 1)
+    t.do("renameoutput", "rear", "a#b", 0)
+    t.do("renameoutput", "rear", "rear-2", 0)
+    t.do("renameoutput", "rear", "drum", 0)
+    t.do("renamenode", "rt", "O", 0)
+    t.do("undo")
+    t.do("redo")
+    t.end()
+
+    # -- the example map, private --
+    def base3(t, use):
+        t.do("example")
+        t.do("newlevelnamed", 1, use)
+        t.do("leveldown")
+        t.do("newlevelnamed", 1, use)     # in the middle
+
+    t = Script(out, "renumber_private_up_down",
+               "3B-6a-2: private names. n above the top needs no renumbering; "
+               "N below level 2 makes the new level front-2 and the old one "
+               "front-3; N under level 1 makes the new lowest plain front "
+               "and moves the rest up; undo and redo are each one step")
+    t.do("example")
+    t.do("newlevelnamed", 1, 0)
+    t.do("newlevelnamed", 0, 0)       # N on level 2
+    t.owners()
+    t.do("undo")
+    t.do("redo")
+    t.do("golevel", 0)
+    t.do("newlevelnamed", 0, 0)       # N under level 1
+    t.owners()
+    t.do("undo")
+    t.do("redo")
+    t.end()
+
+    t = Script(out, "renumber_private_middle",
+               "3B-6a-2: private, n in the middle of two levels renumbers the "
+               "upper one; undo and redo")
+    base3(t, 0)
+    t.owners()
+    t.do("undo")
+    t.do("redo")
+    t.end()
+
+    for which, k in (("middle", 1), ("lowest", 0), ("top", 2)):
+        t = Script(out, "renumber_private_remove_" + which,
+                   f"3B-6a-2: private, removing the {which} of three levels "
+                   "closes the gap in the names; undo and redo")
+        base3(t, 0)
+        t.do("golevel", k)
+        t.do("removelevelnamed", 0)
+        t.owners()
+        t.do("undo")
+        t.do("redo")
+        t.end()
+
+    # -- the same, relied on: kept, then T --
+    for what, setup in (("below_2", lambda t: (t.do("example"), t.do("newlevelnamed", 1, 1),
+                                               t.do("newlevelnamed", 0, 1))),
+                        ("under_1", lambda t: (t.do("example"), t.do("newlevelnamed", 0, 1))),
+                        ("middle", lambda t: base3(t, 1))):
+        t = Script(out, "renumber_relied_" + what,
+                   "3B-6a-2: names that may be relied on are kept, the "
+                   "message says so; T then gives the names the private map "
+                   "has, says how many changed with the outside warning, and "
+                   "T again changes nothing; one undo step")
+        setup(t)
+        t.owners()
+        kept = names_of(t)
+        t.do("renumber", 1)
+        t.owners()
+        t.do("renumber", 1)
+        t.do("undo")
+        t.do("redo")
+        assert kept != names_of(t)
+        p = Script([], "x", "x")
+        if what == "below_2":
+            p.do("example"); p.do("newlevelnamed", 1, 0); p.do("newlevelnamed", 0, 0)
+        elif what == "under_1":
+            p.do("example"); p.do("newlevelnamed", 0, 0)
+        else:
+            base3(p, 0)
+        assert names_of(p) == names_of(t), (names_of(p), names_of(t))
+        t.end()
+
+    t = Script(out, "renumber_remove_relied",
+               "3B-6a-2: relied on, removing a middle level keeps the names "
+               "and says so; T renumbers them")
+    base3(t, 1)
+    t.do("renumber", 1)
+    t.do("golevel", 1)
+    t.do("removelevelnamed", 1)
+    t.do("renumber", 0)
+    t.do("renumber", 0)
+    t.end()
+
+    # -- hand-named outputs, an output with no level, one made with o --
+    t = Script(out, "renumber_hand_named",
+               "3B-6a-2: outputs named by hand, on several levels, are never "
+               "renumbered, private or by T; the others around them are")
+    t.do("example")
+    t.do("newlevelnamed", 1, 0)
+    t.do("newlevelnamed", 1, 0)
+    t.do("renameoutput", "front-2", "kick", 0)
+    t.do("renameoutput", "left-3", "snare", 0)
+    t.do("renameoutput", "front", "bass", 0)
+    t.do("golevel", 0)
+    t.do("newlevelnamed", 0, 0)
+    t.owners()
+    t.do("golevel", 2)
+    t.do("removelevelnamed", 0)
+    t.owners()
+    t.do("renumber", 0)
+    t.do("newlevelnamed", 1, 1)
+    t.do("renumber", 1)
+    t.do("undo")
+    t.end()
+
+    t = Script(out, "renumber_orphan_holds_name",
+               "3B-6a-2: an output whose level was removed but is still fed "
+               "from another level has no level, so it is never renamed, and "
+               "its name is held: the next level's output takes front-2_2")
+    t.do("example")
+    t.do("newlevelnamed", 1, 0)
+    t.do("leveldown")
+    t.do("pick", "front-2")
+    t.select("left")
+    t.do("bind")
+    t.do("levelup")
+    t.do("removelevelnamed", 0)
+    t.owners()
+    t.do("newlevelnamed", 1, 0)
+    t.owners()
+    t.do("renumber", 0)
+    t.do("newlevelnamed", 0, 0)
+    t.owners()
+    t.do("renumber", 1)
+    t.end()
+
+    t = Script(out, "renumber_output_from_o",
+               "3B-6a-2: an output made with o has no owner and is left alone, "
+               "though it sits among the renumbered ones")
+    t.do("example")
+    t.do("newoutput")
+    t.do("newlevelnamed", 1, 0)
+    t.do("newlevelnamed", 0, 0)
+    t.owners()
+    t.do("golevel", 0)
+    t.do("removelevelnamed", 0)
+    t.owners()
+    t.end()
+
+    # -- auto-output off, both ways --
+    for use, nm in ((0, "private"), (1, "relied")):
+        t = Script(out, "renumber_auto_off_" + nm,
+                   "3B-6a-2: with auto-output off a level change renumbers "
+                   "nothing" + (" and (names relied on) says the names are "
+                   "kept" if use else "") + "; T works whatever auto-output is")
+        t.do("example")
+        t.do("newlevelnamed", 1, 0)
+        t.do("newlevelnamed", 1, 0)
+        t.do("auto")
+        t.do("golevel", 1)
+        t.do("removelevelnamed", use)
+        t.owners()
+        t.do("newlevelnamed", 0, use)
+        t.owners()
+        t.do("renumber", use)
+        t.owners()
+        t.do("undo")
+        t.end()
+
+    # -- a node renamed after renumbering; files --
+    t = Script(out, "renumber_then_rename_node",
+               "3B-6a-2: after T a node renamed still takes its faders with "
+               "it, numbers and all")
+    t.do("example")
+    t.do("newlevelnamed", 0, 1)
+    t.do("renumber", 1)
+    t.do("renamenode", "front", "drum", 1)
+    t.owners()
+    t.do("renamenode", "drum", "front", 0)
+    t.end()
+
+    t = Script(out, "renumber_stale_file",
+               "3B-6a-2: names that are out of date for a node silent on two "
+               "levels (3B-6i-2's twins): the saved file keeps the owners; "
+               "after T the names say them, the file is written the older "
+               "way, and opens with the same owners")
+    t.do("place", (0.2, 0.2))
+    t.do("newlevel", 1)
+    t.do("golevel", 0)
+    t.do("newlevel", 0)
+    t.do("golevel", 1)
+    t.select("n0"); t.do("silence")
+    t.do("golevel", 2)
+    t.do("silence")
+    t.owners()
+    t.do("savepair", "twins_stale")
+    t.do("renumber", 1)
+    t.owners()
+    t.do("savepair", "twins_fresh")
+    t.do("empty")
+    t.do("openpair", "twins_fresh")
+    t.owners()
+    t.do("renumber", 1)
+    t.end()
+
+    t = Script(out, "renumber_files",
+               "3B-6a-2: a map saved with out-of-date names opens with the "
+               "same owners; after T it saves and opens again the same")
+    t.do("example")
+    t.do("newlevelnamed", 0, 1)
+    t.do("savepair", "stale")
+    t.do("newlevelnamed", 1, 1)
+    t.do("openpair", "stale")
+    t.owners()
+    t.do("renumber", 1)
+    t.do("savepair", "fresh")
+    t.do("openpair", "fresh")
+    t.owners()
+    t.do("openpair", "stale")
+    t.do("renumber", 1)
+    t.owners()
     t.end()
 
 

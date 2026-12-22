@@ -272,6 +272,9 @@ std::string label(const std::string& op) {
         {"newlevel", "new level"}, {"raise", "height"},
         {"shape", "shape"}, {"unshape", "back over the column"},
         {"removelevel", "remove level"}, {"movelevel", "move level"},
+        {"newlevelnamed", "new level"}, {"removelevelnamed", "remove level"},
+        {"renumber", "number the names"}, {"renamenode", "rename"},
+        {"renameoutput", "rename"},
         {"steplevel", "move level"}, {"match", "height"},
         {"flatten", "height"}, {"newvalue", "new value"}, {"editvalue", "value"},
         {"stepvalue", "value"}, {"removevalue", "remove value"}};
@@ -474,6 +477,34 @@ int main(int argc, char** argv) {
                     return m.raise(sel, dir, fine != 0); };
             }
             else if (lastOp == "removelevel") op = [](Model& m) { return m.removeLevel(); };
+            // 3B-6a-2: with the names' use (0 private, 1 relied on)
+            else if (lastOp == "newlevelnamed") {
+                int above, use; in >> above >> use;
+                op = [above, use](Model& m) {
+                    return m.newLevel(above > 0, use ? NameUse::Relied : NameUse::Private); };
+            }
+            else if (lastOp == "removelevelnamed") {
+                int use; in >> use;
+                op = [use](Model& m) {
+                    return m.removeLevel(use ? NameUse::Relied : NameUse::Private); };
+            }
+            else if (lastOp == "renumber") {
+                int use; in >> use;
+                op = [use](Model& m) {
+                    return m.renumberNames(use ? NameUse::Relied : NameUse::Private); };
+            }
+            else if (lastOp == "renamenode") {
+                std::string from, to; int use; in >> from >> to >> use;
+                op = [from, to, use](Model& m) {
+                    return m.renameNode(m.manifold().findNode(from), to,
+                                        use ? NameUse::Relied : NameUse::Private); };
+            }
+            else if (lastOp == "renameoutput") {
+                std::string from, to; int use; in >> from >> to >> use;
+                op = [from, to, use](Model& m) {
+                    return m.renameOutput(m.mapping().findTarget(from), to,
+                                          use ? NameUse::Relied : NameUse::Private); };
+            }
             else if (lastOp == "match") op = [&](Model& m) { return m.matchHeights(sel); };
             else if (lastOp == "flatten") op = [&](Model& m) { return m.flattenHeights(sel); };
             else if (lastOp == "newvalue" || lastOp == "editvalue") {

@@ -109,6 +109,8 @@ const KeyHelpText kKeyHelp[] = {
      "Puts the selected nodes on this level back straight over their columns. Use it to undo a level's own shape, or an off-column drag."},
     {"removelevel",
      "Deletes the current level and the outputs only it used. You land on the level below, or the new lowest one. The only level cannot be removed."},
+    {"renumber",
+     "Renumbers the faders named after their nodes so the numbers match the levels. A map never saved does this by itself. After using it on a saved map, update any rig."},
     {"view3d",
      "Opens or closes a 3D view beside the map, for looking only. Drag in it to turn the view. Use it to see how the levels sit above one another."},
     {"newvalue",
