@@ -71,6 +71,17 @@ void drawKeyHeader(const Text& text, const KeyGroup& grp, bool more, float x,
 
 } // namespace
 
+namespace {
+
+// A section's header on the full key page: the same look as the panel's.
+void drawSheetTitle(const Text& text, const KeyGroup& grp, bool more, float x,
+                    float y, float ruleWidth) {
+    drawKeyHeader(text, grp, more, x, y,
+                  std::size_t(ruleWidth / text.charWidth() + 0.5f));
+}
+
+} // namespace
+
 void drawKeyGroups(const Text& text, const std::vector<KeyGroup>& groups,
                    const KeyFlow& flow, const std::string& more) {
     const std::size_t width = flow.chars;
@@ -300,22 +311,49 @@ void drawPanel(const Scene& s, const GridLook& look, const PanelStatus& st,
     drawKeyGroups(*s.text, groups, flow);
 }
 
-void drawKeySheet(const Scene& s, const KeyContext& keys) {
-    const float lh = s.text->lineHeight(), cw = s.text->charWidth();
+void drawKeySheet(const Scene& s, const KeyContext& keys, std::size_t page) {
+    const float cw = s.text->charWidth(), lh = s.text->lineHeight();
+    const float w = float(ofGetWidth()), h = float(ofGetHeight());
     ofPushStyle();
     ofFill();
     ofSetColor(18, 20, 26, 240);
-    ofDrawRectangle(0.0f, 0.0f, float(ofGetWidth()), float(ofGetHeight()));
-    ofSetColor(255, 214, 90);
-    const float top = 24.0f + lh;
-    s.text->draw("every key -- ? again hides them all; any other key or a click closes",
-                 24.0f, top);
+    ofDrawRectangle(0.0f, 0.0f, w, h);
     const std::vector<KeyGroup> groups = keyMap(keys);
-    const float first = top + 2.0f * (lh + 1.0f);
-    const KeyFlow flow = flowKeys(groups, 24.0f, float(ofGetWidth()) - 24.0f,
-                                  first, first, float(ofGetHeight()) - 16.0f,
-                                  cw, lh);
-    drawKeyGroups(*s.text, groups, flow);
+    const KeySheet sheet = layoutKeySheet(groups, w, h, cw, lh);
+    const KeySheetPage& pg = sheet.pages[turnPage(page, 0, sheet.pages.size())];
+    const float ruleWidth = float(sheet.chars) * cw;
+    for (const SheetLine& l : pg.lines) {
+        const KeyGroup& grp = groups[l.group];
+        const KeyEntry* e = l.entry >= 0 ? &grp.entries[std::size_t(l.entry)] : nullptr;
+        const bool lit = e != nullptr && e->available;
+        switch (l.part) {
+        case SheetPart::Heading:
+            ofSetColor(255, 214, 90);
+            s.text->draw(l.text, l.x, l.y);
+            break;
+        case SheetPart::Title:
+            drawSheetTitle(*s.text, grp, l.more, l.x, l.y, ruleWidth);
+            break;
+        case SheetPart::Action:
+            if (!l.keys.empty()) {
+                ofSetColor(lit ? groupColour(grp) : ofColor(82, 88, 100));
+                s.text->draw(l.keys, l.x, l.y);
+            }
+            ofSetColor(lit ? ofColor(240, 242, 248) : ofColor(82, 88, 100));
+            s.text->draw(l.text, l.textX, l.y);
+            if (lit) s.text->draw(l.text, l.textX + 0.75f, l.y);   // a hair bolder
+            break;
+        case SheetPart::Explanation:
+            // Quieter than the action.
+            ofSetColor(lit ? ofColor(150, 156, 172) : ofColor(70, 76, 88));
+            s.text->draw(l.text, l.textX, l.y);
+            break;
+        case SheetPart::Reason:
+            ofSetColor(232, 170, 88);
+            s.text->draw(l.text, l.textX, l.y);
+            break;
+        }
+    }
     ofPopStyle();
 }
 

@@ -57,8 +57,17 @@ void ofApp::setup() {
     cam.disableMouseInput();
 }
 
+// How many pages the full key page has at this window and text size.
+std::size_t ofApp::sheetPages() const {
+    return layoutKeySheet(keyMap(keyContext()), float(ofGetWidth()),
+                          float(ofGetHeight()), text.charWidth(),
+                          text.lineHeight()).pages.size();
+}
+
 void ofApp::update() {
     text.fit();
+    // A resize or a text size change can leave fewer pages: stay in range.
+    if (keySheet()) sheetPage = turnPage(sheetPage, 0, sheetPages());
     // The window laid out by the package (3A-10): the map, the level dots,
     // the 3D view, the panel above the faders. If the keys do not fit, the
     // views give up width to the panel.
@@ -233,7 +242,7 @@ void ofApp::draw() {
     } else {
         drawPanel(sc, look, st, keyContext());
     }
-    if (keySheet()) drawKeySheet(sc, keyContext());
+    if (keySheet()) drawKeySheet(sc, keyContext(), sheetPage);
 }
 
 // ===========================================================================
@@ -676,10 +685,14 @@ void ofApp::keyPressed(int key) {
         }
         return;
     }
-    // The key sheet (3A-10): any key closes it, and does nothing else.
-    // ? again (3B-2e) hides every key, the views larger.
+    // The key sheet (3A-10): any key closes it, and does nothing else --
+    // except left and right, which turn its pages (3B-6h), and ? again
+    // (3B-2e), which hides every key, the views larger.
     if (keySheet()) {
-        if (key == '?' || key == '/') keys = Keys::Hidden;
+        if (key == OF_KEY_LEFT || key == OF_KEY_RIGHT) {
+            sheetPage = turnPage(sheetPage, key == OF_KEY_RIGHT ? +1 : -1,
+                                 sheetPages());
+        } else if (key == '?' || key == '/') keys = Keys::Hidden;
         else if (key != OF_KEY_SHIFT && key != OF_KEY_COMMAND) keys = Keys::Panel;
         return;
     }
@@ -697,6 +710,7 @@ void ofApp::keyPressed(int key) {
     if (id == "fullscreen") { ofToggleFullscreen(); return; }
     if (id == "keysheet") {
         keys = keys == Keys::Hidden ? Keys::Panel : Keys::Sheet;
+        if (keySheet()) sheetPage = 0;      // opening starts at page 1
         return;
     }
     if (id == "textsize") {

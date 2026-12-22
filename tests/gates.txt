@@ -3649,3 +3649,30 @@ gate: Removing a level takes an output a derived output uses
 file: ofxManifoldEditor/src/ofxManifoldEditorModel.cpp
 find:             && !outputInUse(t) && !feedsDerived(mapping(), t)) {
 replace:             && !outputInUse(t)) {
+
+# ---- round 3B-6h: the key page has pages ----
+
+gate: A wrapped text loses its last line
+file: ofxManifoldEditor/src/ofxManifoldEditorKeys.cpp
+find:     if (!cur.empty()) lines.push_back(cur);
+replace:     ;
+
+gate: The last page of the key page is dropped
+file: ofxManifoldEditor/src/ofxManifoldEditorKeys.cpp
+find:     if (!cur.lines.empty() || S.pages.empty()) closePage();
+replace:     if (false) closePage();
+
+gate: A key that would not act shows no reason on the key page
+file: ofxManifoldEditor/src/ofxManifoldEditorKeys.cpp
+find:     if (!e.available && !e.why.empty()) {
+replace:     if (false) {
+
+gate: A key has no explanation
+file: ofxManifoldEditor/src/ofxManifoldEditorKeyHelp.h
+find:     {"audition",
+replace:     {"auditioned",
+
+gate: Turning the page runs past the last page
+file: ofxManifoldEditor/src/ofxManifoldEditorKeys.cpp
+find:     next = std::min(next, last);
+replace:     (void)last;

@@ -1,5 +1,7 @@
 #include "ofxManifoldEditorKeys.h"
 
+#include "ofxManifoldEditorKeyHelp.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -525,6 +527,262 @@ EditorLayout layoutEditorBare(float width, float height, bool levels,
     L.panelBottom = 0.0f;
     if (show3D) L.view3DX = 24.0f + L.plan + L.column + 16.0f;
     return L;
+}
+
+
+// ---------------------------------------------------------------------------
+// The full key page (round 3B-6h)
+// ---------------------------------------------------------------------------
+
+std::string keyHelp(const std::string& id) {
+    for (const KeyHelpText& h : kKeyHelp) {
+        if (id == h.id) return h.text;
+    }
+    return std::string();
+}
+
+std::vector<std::string> keyHelpIds() {
+    std::vector<std::string> ids;
+    for (const KeyHelpText& h : kKeyHelp) ids.push_back(h.id);
+    return ids;
+}
+
+std::vector<std::string> wrapText(const std::string& text, std::size_t chars) {
+    std::vector<std::string> lines;
+    std::string cur;
+    std::size_t i = 0;
+    while (i < text.size()) {
+        while (i < text.size() && text[i] == ' ') ++i;
+        std::size_t j = i;
+        while (j < text.size() && text[j] != ' ') ++j;
+        if (j == i) break;
+        const std::string word = text.substr(i, j - i);
+        if (cur.empty()) {
+            cur = word;
+        } else if (cur.size() + 1 + word.size() <= chars) {
+            cur += ' ';
+            cur += word;
+        } else {
+            lines.push_back(cur);
+            cur = word;
+        }
+        i = j;
+    }
+    if (!cur.empty()) lines.push_back(cur);
+    return lines;
+}
+
+std::size_t turnPage(std::size_t page, int direction, std::size_t count) {
+    if (count == 0) return 0;
+    const long last = long(count) - 1;
+    long next = long(page) + long(direction);
+    next = std::min(next, last);
+    next = std::max(next, 0L);
+    return std::size_t(next);
+}
+
+namespace {
+
+// The top line of page `page` of `count` (from 0). With one page there is
+// nothing to turn, so it is the plain line.
+std::string sheetHeading(std::size_t page, std::size_t count) {
+    if (count <= 1) {
+        return "every key -- ? again hides them all; any other key or a click closes";
+    }
+    return "every key -- page " + std::to_string(page + 1) + " of "
+         + std::to_string(count)
+         + " -- left right turn the page; ? again hides them all; any other key"
+           " or a click closes";
+}
+
+// One key's lines, before they are placed.
+struct SheetRow {
+    SheetPart   part;
+    std::string keys;
+    std::string text;
+};
+
+std::vector<SheetRow> keyRowsOf(const KeyEntry& e, std::size_t textChars) {
+    std::vector<SheetRow> rows;
+    const std::vector<std::string> act = wrapText(e.action, textChars);
+    if (act.empty()) rows.push_back({SheetPart::Action, e.keys, std::string()});
+    for (std::size_t i = 0; i < act.size(); ++i) {
+        rows.push_back({SheetPart::Action, i == 0 ? e.keys : std::string(), act[i]});
+    }
+    for (const std::string& l : wrapText(keyHelp(e.id), textChars)) {
+        rows.push_back({SheetPart::Explanation, std::string(), l});
+    }
+    if (!e.available && !e.why.empty()) {
+        for (const std::string& l : wrapText(e.why, textChars)) {
+            rows.push_back({SheetPart::Reason, std::string(), l});
+        }
+    }
+    return rows;
+}
+
+// The page's lines placed, once, for a given heading height.
+KeySheet placeSheet(const std::vector<KeyGroup>& groups, float width,
+                    float height, float cw, float lh, std::size_t headLines) {
+    KeySheet S;
+    const float left = 24.0f;
+    const float row = lh + 1.0f;
+    const float entryGap = keySheetEntryGap(lh);
+    const float avail = std::max(cw, width - 2.0f * left);
+    constexpr std::size_t gutter = 3;
+    S.columns = std::max<std::size_t>(
+        1, std::size_t(avail / (float(kSheetColumnChars + gutter) * cw)));
+    S.columnWidth = avail / float(S.columns);
+    const std::size_t room = std::size_t(S.columnWidth / cw);
+    S.chars = S.columns > 1 && room > gutter ? room - gutter : std::max<std::size_t>(room, 1);
+    for (const KeyGroup& g : groups) {
+        for (const KeyEntry& e : g.entries) {
+            S.keysChars = std::max(S.keysChars, e.keys.size());
+        }
+    }
+    const std::size_t textChars = S.chars > S.keysChars + 1 ? S.chars - S.keysChars - 1 : 1;
+    const float top = 24.0f + lh;
+    const float first = top + float(headLines + 1) * row;
+    const float bottom = height - 16.0f;
+
+    KeySheetPage cur;
+    std::size_t col = 0;
+    float y = first;
+    bool colEmpty = true;
+    bool pending = false;       // the next thing starts a page of its own
+    auto closePage = [&]() {
+        S.pages.push_back(cur);
+        cur = KeySheetPage();
+    };
+    auto startPage = [&]() {
+        closePage();
+        col = 0;
+        y = first;
+        colEmpty = true;
+    };
+    auto nextColumn = [&]() {
+        if (col + 1 < S.columns) {
+            ++col;
+            y = first;
+            colEmpty = true;
+        } else {
+            startPage();
+        }
+    };
+
+    for (std::size_t gi = 0; gi < groups.size(); ++gi) {
+        const KeyGroup& grp = groups[gi];
+        if (grp.entries.empty()) continue;
+        std::vector<std::vector<SheetRow>> blocks;
+        for (const KeyEntry& e : grp.entries) blocks.push_back(keyRowsOf(e, textChars));
+
+        // Whole in a column, if a column can hold it.
+        auto fitsFrom = [&](float y0, bool emptyCol) {
+            float at = y0 + (emptyCol ? 0.0f : keyGroupGap(lh)) + row;
+            for (const std::vector<SheetRow>& b : blocks) {
+                const float last = at + float(b.size() - 1) * row;
+                if (last > bottom) return false;
+                at = last + row + entryGap;
+            }
+            return true;
+        };
+        if (pending) { startPage(); pending = false; }
+        if (!colEmpty && !fitsFrom(y, false) && fitsFrom(first, true)) nextColumn();
+
+        std::size_t i = 0;
+        bool titled = false;
+        while (i < blocks.size()) {
+            if (pending) { startPage(); pending = false; titled = false; }
+            const std::vector<SheetRow>& b = blocks[i];
+            const float n = float(b.size());
+            const float ty = titled ? y : y + (colEmpty ? 0.0f : keyGroupGap(lh));
+            const float ey = titled ? y : ty + row;
+            bool oversize = false;
+            if (ey + (n - 1.0f) * row > bottom) {
+                if (first + row + (n - 1.0f) * row <= bottom) {
+                    nextColumn();
+                    titled = false;
+                    continue;
+                }
+                if (!(colEmpty && col == 0 && cur.lines.empty())) {
+                    startPage();
+                    titled = false;
+                    continue;
+                }
+                oversize = true;
+                ++S.tooTall;
+            }
+            const float colX = left + float(col) * S.columnWidth;
+            if (!titled) {
+                SheetLine t;
+                t.part = SheetPart::Title;
+                t.group = gi;
+                t.more = i > 0;
+                t.text = grp.title;
+                t.x = t.textX = colX;
+                t.y = ty;
+                cur.lines.push_back(t);
+                titled = true;
+            }
+            for (std::size_t k = 0; k < b.size(); ++k) {
+                SheetLine l;
+                l.part = b[k].part;
+                l.group = gi;
+                l.entry = int(i);
+                l.keys = b[k].keys;
+                l.text = b[k].text;
+                l.x = colX;
+                l.textX = colX + float(S.keysChars + 1) * cw;
+                l.y = ey + float(k) * row;
+                if (l.text.size() > textChars) ++S.tooWide;
+                cur.lines.push_back(l);
+            }
+            y = ey + n * row + entryGap;
+            colEmpty = false;
+            ++i;
+            if (oversize) pending = true;
+        }
+    }
+    if (!cur.lines.empty() || S.pages.empty()) closePage();
+    return S;
+}
+
+} // namespace
+
+KeySheet layoutKeySheet(const std::vector<KeyGroup>& groups, float width,
+                        float height, float cw, float lh) {
+    const std::size_t headChars =
+        std::max<std::size_t>(1, std::size_t(std::max(cw, width - 48.0f) / cw));
+    // The heading's height depends on the page count, and the page count on
+    // the heading's height. It only ever grows, so this ends.
+    std::size_t headLines = wrapText(sheetHeading(0, 1), headChars).size();
+    KeySheet S;
+    for (int pass = 0; pass < 8; ++pass) {
+        S = placeSheet(groups, width, height, cw, lh, headLines);
+        std::size_t need = headLines;
+        for (std::size_t p = 0; p < S.pages.size(); ++p) {
+            need = std::max(need,
+                wrapText(sheetHeading(p, S.pages.size()), headChars).size());
+        }
+        if (need <= headLines) break;
+        headLines = need;
+    }
+    for (std::size_t p = 0; p < S.pages.size(); ++p) {
+        std::vector<SheetLine> lines;
+        const std::vector<std::string> head =
+            wrapText(sheetHeading(p, S.pages.size()), headChars);
+        for (std::size_t k = 0; k < head.size(); ++k) {
+            SheetLine h;
+            h.part = SheetPart::Heading;
+            h.text = head[k];
+            h.x = h.textX = 24.0f;
+            h.y = 24.0f + lh + float(k) * (lh + 1.0f);
+            if (h.text.size() > headChars) ++S.tooWide;
+            lines.push_back(h);
+        }
+        for (const SheetLine& l : S.pages[p].lines) lines.push_back(l);
+        S.pages[p].lines = lines;
+    }
+    return S;
 }
 
 } // namespace editor

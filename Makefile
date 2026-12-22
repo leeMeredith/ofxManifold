@@ -72,6 +72,7 @@ MAPPING  := src/mapping/ofxManifoldMapping.h \
 # The editor package: an addon of its own, outside ofxManifold's src/ so it is
 # never compiled into projects that want only the manifold (DECISIONS.md D-024 A).
 EDITOR_H   := ofxManifoldEditor/src/ofxManifoldEditor.h \
+              ofxManifoldEditor/src/ofxManifoldEditorKeyHelp.h \
               ofxManifoldEditor/src/ofxManifoldEditorModel.h \
               ofxManifoldEditor/src/ofxManifoldEditorSelection.h \
               ofxManifoldEditor/src/ofxManifoldEditorChartLayout.h \

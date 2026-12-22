@@ -33,10 +33,11 @@ struct PanelStatus {
 void drawPanel(const Scene& s, const GridLook& look, const PanelStatus& st,
                const KeyContext& keys);
 
-// ? (3A-10): every key over the whole window, in columns, at the same text
-// size -- for when the panel has had to leave some out. Any key or click
-// closes it.
-void drawKeySheet(const Scene& s, const KeyContext& keys);
+// ? (3A-10, pages in 3B-6h): every key over the whole window, in columns, at
+// the same text size, each with its whole action, what it is for and, if it
+// would not act now, why -- laid out by layoutKeySheet(), page `page` (from
+// 0, kept in range). Any key but left, right and ? or a click closes it.
+void drawKeySheet(const Scene& s, const KeyContext& keys, std::size_t page);
 
 // Sections where flowKeys put them (3B-2g): each header in its colour with a
 // rule under it, then its rows -- keys, or state lines; and the note of what

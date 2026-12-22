@@ -216,7 +216,11 @@ both. `?` shows every
 key on one page; `?` again hides every key and the status, leaving the map
 and the 3D view as large as the window allows -- for screen recordings, or
 when you know the keys -- and a third `?` brings them back. The editor does
-the same, and in both the map names each node as on the level shown (FL-2
+the same, but its `?` page says more: every key with its whole action, a line
+or two on what it is for and, when it would not act now, why. That is longer
+than one window, so it has pages -- left and right turn them, stopping at the
+ends -- and `?` again still hides every key, any other key or a click closes
+it. In both the map names each node as on the level shown (FL-2
 on level 2), as does the readout beside the point, its numbers first. With it a SuperCollider patch
 (`supercollider/manifold-receive.scd`) that builds a voice per output and
 plays it over headphones, and `receive.py`, a receiver with no dependencies.
@@ -292,51 +296,51 @@ it can be tested and reused anywhere. `ofxManifoldEditorViews.h` is the drawing
 -- the map, node shapes, faders, the side panel -- in `src/views/`, for any app
 that wants to show a map the way the editor does.
 
-**`example-editor`** — the first piece of the editor. Click empty space to
-place a node on the active grid, drag a box or shift-click to select, drag the
+**`example-editor`** — the first piece of the editor. Click empty space to place
+a node on the active grid, drag a box or shift-click to select, drag the
 selection to move it as one operation, press `f` to join the selection into a
-region, delete to remove nodes, `u` to unjoin, ⌘N for an empty map, `s` and `l`
-to save and load. Outputs: `o` makes one, `b` binds the selection to it or unbinds
-it (a toggle), ⇧B to every output, `q` and `w` step a node's fill down and up by 5% (shift for 1%),
-`d` makes a derived output. ⌘Z undoes and ⇧⌘Z redoes, any edit. ⌘S saves the map and its
-outputs as a pair of files, ⇧⌘S under a new name, ⌘O opens either file of a
-pair. Node shape
-shows what a node does with its share -- circle for one output, triangle for
-several, hollow square for none -- and its fill shows how much reaches an
-output. The listening point stays on the map and the faders always show its levels;
-hold space to audition, so dragging moves that point and never a
-node, and the chart along the bottom shows every output, and silence, live,
-while a halo on each node shows its share -- green where it reaches an output,
-grey where it goes to silence. With auto-output on (the default, `p` to
-toggle), each new node gets its own output; `O` removes the current one. Free, square, triangular and polar grids,
-all rotatable; hold alt for a free-hand drag. Drag a corner of the quad
-across its opposite edge and the move is refused, because the ring would cross
-itself.
+region, delete to remove nodes, `u` to unjoin, ⌘N for an empty map. Outputs: `o`
+makes one, `b` binds the selection to it or unbinds it (a toggle), ⇧B to every
+output, `q` and `w` step a node's fill down and up by 5% (shift for 1%), `D`
+makes a derived output that sums the selected nodes, `d` one that follows the
+picked outputs after their faders. ⌘Z undoes and ⇧⌘Z redoes, any edit. ⌘S saves
+the map and its outputs as a pair of files, ⇧⌘S under a new name, ⌘O opens
+either file of a pair. Node shape shows what a node does with its share --
+circle for one output, triangle for several, hollow square for none -- and its
+fill shows how much reaches an output. The listening point stays on the map and
+the faders always show its levels; hold space to audition, so dragging moves
+that point and never a node, and the chart along the bottom shows every output,
+and silence, live, while a halo on each node shows its share -- green where it
+reaches an output, grey where it goes to silence. With auto-output on (the
+default, `p` to toggle), each new node gets its own output; `O` removes the
+current one. Free, square, triangular and polar grids, all rotatable; hold alt
+for a free-hand drag. Drag a corner of the quad across its opposite edge and the
+move is refused, because the ring would cross itself.
 
-A map can have **levels**: the same floor plan at several heights, for a 3D
-map. **A level can have a shape of its own** (round 3B-5): `a` then `6`
-brings a whole level out from its centre and `5` in -- by the grid when one
-is on, the farthest node a grid step and every node onto a grid point; 5% a
-press (shift 1%) with the grid free -- for a stadium's tiers, a funnel or
-an hourglass; a level stays on the map, a press or drag that would carry
-any node past its edge refused whole; `t` turns "this level only"
-on, and a dragged node then moves on the current level alone, off its
-column; `x` puts the selected nodes back over their columns. The map draws
-the current level in its own shape, the others faint beneath; the player
-and each output's place follow it. A change that would flatten or turn over
-a region, or fold the map over itself between two levels, is refused. A
-shaped map is saved at version 5. `n` copies the current level to a new one above, `N` below; with
-auto-output on, each node of the new level gets an output of its own (`N-2`,
-`E-2`), so every level puts out its own numbers -- what they drive is up to
-what they are connected to; ↑ and ↓ move
-between them; `y` and `h` raise and lower the selected nodes on the current
-level (shift for fine steps), refused if a node would reach the next level;
-⌘⌫ removes a level. A column of dots beside the map shows the levels and
-which one you are on, and a raised node shows its offset. Click a dot to go to
-that level; drag it to move the whole level, its start and every node on it,
-closer to or further from its neighbours -- or `i` and `k` for the current
-level. `m` gives the selected nodes the height of the one you selected first;
-`M` puts them back at their level's start.
+A map can have **levels**: the same floor plan at several heights, for a 3D map.
+**A level can have a shape of its own** (round 3B-5): `a` then `6` brings a
+whole level out from its centre and `5` in -- by the grid when one is on, the
+farthest node a grid step and every node onto a grid point; 5% a press (shift
+1%) with the grid free -- for a stadium's tiers, a funnel or an hourglass; a
+level stays on the map, a press or drag that would carry any node past its edge
+refused whole; `t` turns "this level only" on, and a dragged node then moves on
+the current level alone, off its column; `x` puts the selected nodes back over
+their columns. The map draws the current level in its own shape, the others
+faint beneath; the player and each output's place follow it. A change that would
+flatten or turn over a region, or fold the map over itself between two levels,
+is refused. A shaped map is saved at version 5. `n` copies the current level to
+a new one above, `N` below; with auto-output on, the new level mirrors the one
+it is copied from: a node that feeds its own output gets one of its own there
+(`front-2`), a node that feeds others feeds their copies, and a silent node
+stays silent, so every level puts out its own numbers -- what they drive is up
+to what they are connected to; ↑ and ↓ move between them; `y` and `h` raise and
+lower the selected nodes on the current level (shift for fine steps), refused if
+a node would reach the next level; ⌘⌫ removes a level. A column of dots beside
+the map shows the levels and which one you are on, and a raised node shows its
+offset. Click a dot to go to that level; drag it to move the whole level, its
+start and every node on it, closer to or further from its neighbours -- or `i`
+and `k` for the current level. `m` gives the selected nodes the height of the
+one you selected first; `M` puts them back at their level's start.
 
 Each node can also carry **values**: named numbers per node per level, such
 as a distance or a brightness, whose meaning is up to whatever reads them.
@@ -408,7 +412,7 @@ Vectors are classed by where their authority comes from:
 | `CROSS` | an independent implementation | the two disagree |
 | `SPEC` | a rule we invented | we are inconsistent with ourselves |
 
-1495 vectors across seventeen suites, plus 684 mutation gates that introduce known
+1495 vectors across seventeen suites, plus 689 mutation gates that introduce known
 faults and require each to be caught — because a suite that has never gone red
 is an assertion rather than a check. Each gate runs only the suites that compile
 the file it mutates, found by asking the compiler (`tests/gate.py`): a suite

@@ -3918,3 +3918,15 @@ Lee's idea; agreed 2026-12-21. Goes right before 3B-6a (renaming).
 The whole text and a longer line for every key do not fit one window, so
 left and right turn pages; ? again hides all, as now; any other key or a
 click closes. A key that would not act now says why on the page.
+
+### 3B-6h done, 2026-12-21
+
+The editor's `?` page now shows every key's whole action, a plain explanation
+of what it is for (`ofxManifoldEditorKeyHelp.h`, one text for each of the 64
+keys) and, for a key that would not act now, why. Nothing is cut with "...":
+`layoutKeySheet()` in Keys (pure) places the lines in columns of 56 or more
+characters and in pages; left and right turn them through `turnPage()`, which
+stops at both ends; ? again still hides every key, any other key or a click
+closes. The side panel, `flowKeys` and the player's page are unchanged.
+tests/check_panel.cpp checks the page at many window and text sizes; 5 new
+mutation gates, 689 in all.

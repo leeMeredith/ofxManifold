@@ -193,6 +193,87 @@ EditorLayout layoutEditorBare(float width, float height, bool levels,
 std::vector<KeyGroup> panelGroups(const std::vector<KeyGroup>& groups,
                                   bool show3D);
 
+// ---------------------------------------------------------------------------
+// The full key page (round 3B-6h)
+// ---------------------------------------------------------------------------
+// The room between one key and the next on the page, so keys read as keys.
+inline float keySheetEntryGap(float lh) { return lh * 0.4f; }
+
+// ? shows every key with its whole action, a longer plain explanation of
+// what it is for, and -- when it would not act now -- why. Nothing is cut
+// with "..."; what does not fit one window goes on further pages. Pure, no
+// openFrameworks: layoutKeySheet() places every line, the app only draws
+// them. The side panel (flowKeys) is not changed by any of this.
+
+// The plain-words explanation of the key with this id, or "" if it has none.
+// Every id in keyMap() has one; tests/check_panel.cpp checks that.
+std::string keyHelp(const std::string& id);
+
+// Every id that has an explanation, in the table's order.
+std::vector<std::string> keyHelpIds();
+
+// The text broken into lines of at most `chars` characters, at spaces. A word
+// longer than a line takes a line to itself, unbroken. Joined with single
+// spaces the lines give the text back; no text gives no lines.
+std::vector<std::string> wrapText(const std::string& text, std::size_t chars);
+
+// The page after turning: `direction` -1 (left) or +1 (right) from `page`
+// (counted from 0) among `count` pages. Stops at both ends -- it does not
+// wrap round -- and a `page` beyond the end (the window got bigger and there
+// are fewer pages) comes back in range. 0 when there are no pages.
+std::size_t turnPage(std::size_t page, int direction, std::size_t count);
+
+// The columns of the key page are at least this many characters wide.
+constexpr std::size_t kSheetColumnChars = 56;
+
+enum class SheetPart {
+    Heading,        // the top line, wrapped
+    Title,          // a section's title, with its rule
+    Action,         // the key, then what it does (more lines: indented)
+    Explanation,    // what it is for
+    Reason          // why it would not act now
+};
+
+struct SheetLine {
+    SheetPart   part  = SheetPart::Heading;
+    std::size_t group = 0;
+    int         entry = -1;    // -1 for a heading or a section's title
+    bool        more  = false; // a title: its section continues from before
+    std::string keys;          // the first Action line of a key only
+    std::string text;
+    float       x = 0.0f;      // the column's left: keys and titles start here
+    float       textX = 0.0f;  // where `text` starts
+    float       y = 0.0f;      // the baseline
+};
+
+struct KeySheetPage {
+    std::vector<SheetLine> lines;
+};
+
+struct KeySheet {
+    std::vector<KeySheetPage> pages;   // never empty
+    std::size_t columns = 1;
+    std::size_t chars = 1;             // per column, text and keys together
+    std::size_t keysChars = 0;         // the keys' width, the longest of all
+    float       columnWidth = 0.0f;
+    // A window too small for something is not an error and drops nothing:
+    //   tooTall: keys whose lines do not fit one window's height; each has a
+    //            page of its own and runs past the bottom.
+    //   tooWide: lines with a word wider than the column, which runs past
+    //            the column's right.
+    std::size_t tooTall = 0;
+    std::size_t tooWide = 0;
+};
+
+// The groups laid out in pages for a window of this size and text of this
+// character width and line height. The heading is at the top of every page;
+// the columns start under it. A key's lines are never split across columns or
+// pages. A section stays whole in a column where one can hold it; otherwise
+// it goes on under its title marked "(more)". Left margin 24, no baseline
+// below height - 16.
+KeySheet layoutKeySheet(const std::vector<KeyGroup>& groups, float width,
+                        float height, float cw, float lh);
+
 // The typing line (round 3A-7), opened by g and z to name a value. What one
 // key does to it: printable keys add, up to 40 characters; backspace and
 // delete take the last away; return ends it to be made, escape unmade;

@@ -195,6 +195,10 @@ private:
     enum class Keys { Panel, Sheet, Hidden };
     Keys keys = Keys::Panel;
     bool keySheet() const { return keys == Keys::Sheet; }
+    // The page of the full key page being shown, from 0 (3B-6h); turned by
+    // left and right through turnPage(), which keeps it in range.
+    std::size_t sheetPage = 0;
+    std::size_t sheetPages() const;
     bool sheetClick = false;            // the press that closed it         // after [ or ], until l or another key
     float    deadZone = 0.25f;          // fraction of grid spacing
 
