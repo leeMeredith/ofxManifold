@@ -106,15 +106,15 @@ void drawNode(const Scene& s, NodeID id) {
         ofDrawLine(a.x, a.y, b.x, b.y);
     }
     ofSetColor(180, 186, 200);
-    // A node with an output of its own on this level -- one named after it,
-    // FL-2 for FL on level 2 (3B-2b) -- has its name in that output's
-    // colour, so a line's colour leads to its node, and on to the fader of
-    // the same colour you hear on this level.
+    // A node with an output of its own on this level has its label in that
+    // output's colour, so a line's colour leads to its node, and on to the
+    // fader of the same colour you hear on this level. The label is the one
+    // the model gives (Model::levelLabel): FL-2 on level 2 for an output
+    // named after its node; "left: kick" when the node's own fader was named
+    // by hand (3B-6a-3); the node's name with no output of its own.
     const TargetID own = model.ownOutput(id);
     if (own != InvalidTarget) ofSetColor(outputColour(mapping, own));
-    // Named as on this level: FL-2 on level 2, its own output there.
-    text(own == InvalidTarget ? n.name : mapping.targetName(own),
-         p.x + r + 6.0f, p.y - 6.0f);
+    text(model.levelLabel(id), p.x + r + 6.0f, p.y - 6.0f);
     ofPopStyle();
 }
 

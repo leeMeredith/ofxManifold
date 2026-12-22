@@ -442,6 +442,37 @@ int main() {
         frame("Z with two nodes selected: refused");
     }
 
+    // round 3B-6a-3: the map draws the label the model gives. A node whose own
+    // fader was named by hand is labelled with both, left: kick; an ordinary
+    // one with its name alone. Appended, so every frame above is as it was.
+    {
+        auto typeName = [&](const std::string& s, int erase) {
+            for (int i = 0; i < erase; ++i) a.keyPressed(127);
+            for (char c : s) a.keyPressed(c);
+        };
+        cmdKey('n');
+        key('1');                                              // free grid
+        click(sx(0.30f), sy(0.30f));                           // place a node
+        click(sx(0.30f), sy(0.30f));                           // and select it
+        key('Z');
+        typeName("left", 2);                                   // node and its fader: left
+        a.keyPressed(13);
+        a.keyPressed(27);                                      // nothing selected
+        key('Z');                                              // the picked fader
+        typeName("kick", 4);                                   // named by hand
+        a.keyPressed(13);
+        frame("a fader named by hand: the map draws left: kick");
+
+        cmdKey('n');
+        key('1');
+        click(sx(0.30f), sy(0.30f));
+        click(sx(0.30f), sy(0.30f));
+        key('Z');
+        typeName("drum", 2);                                   // node and its fader alike
+        a.keyPressed(13);
+        frame("an ordinary fader: the map draws the node's name alone");
+    }
+
     std::fwrite(drawlog().data(), 1, drawlog().size(), stdout);
     return 0;
 }

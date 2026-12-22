@@ -119,6 +119,22 @@ for name, want, unwanted in RENAME:
         if w in s:
             problems.append(f"{name}: should not say {w!r}")
 
+# 3B-6a-3: the map draws the label the model gives. A node whose own fader was
+# named by hand is drawn as "left: kick"; an ordinary one as its name alone.
+def items(name):
+    return [l.split('"')[1] for l in F.get(name, []) if l.startswith("text ") and '"' in l]
+
+
+LABELS = (
+    ("a fader named by hand: the map draws left: kick", "left: kick"),
+    ("an ordinary fader: the map draws the node's name alone", "drum"),
+)
+for name, want in LABELS:
+    if name not in F:
+        problems.append("frame missing: " + name)
+    elif want not in items(name):
+        problems.append(f"{name}: the map should draw {want!r} ({items(name)})")
+
 if problems:
     for p in problems:
         print("check_drawlog:", p)

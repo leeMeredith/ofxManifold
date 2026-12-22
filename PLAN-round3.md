@@ -4061,3 +4061,12 @@ version 4 comes from the twins (a node silent on two levels), which T makes
 version 3 again; the relied-on messages are longer than the smallest panel's
 two lines (the longest, 75 characters, against 60). Report:
 docs/briefs/2026-12-22-3B-6a-2-build-report.md.
+
+### 3B-6f done, and round 3B-6 finished, 2026-12-22
+
+The tutorial (a doc in the chat, not in this repo) opens on the example map:
+tab through the faders, each node's shape, fill, colour and name, then moving
+the point across it. Naming (Z) and level numbers (N, T) have their own
+parts. 3B-6a-3: the map draws "left: kick" for a fader named by hand.
+Next: 3B-3c, one sound source against the map, then near and far in the
+rooms, then the Tonnetz experiment.

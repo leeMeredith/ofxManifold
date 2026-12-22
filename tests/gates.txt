@@ -4100,3 +4100,10 @@ file: ofxManifoldEditor/src/ofxManifoldEditorKeys.cpp
 find:               !drag && !m.namesMatchLevels(),
 replace:               !drag,
 nl: yes
+
+# ---- round 3B-6a-3: the map draws the label the model gives ----
+
+gate: drawNode draws the output's name alone
+file: ofxManifoldEditor/src/views/ofxManifoldEditorNodeGlyph.cpp
+find: text(model.levelLabel(id),
+replace: text(own == InvalidTarget ? n.name : mapping.targetName(own),

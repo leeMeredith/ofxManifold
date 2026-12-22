@@ -443,7 +443,7 @@ Vectors are classed by where their authority comes from:
 | `CROSS` | an independent implementation | the two disagree |
 | `SPEC` | a rule we invented | we are inconsistent with ourselves |
 
-1575 vectors across seventeen suites, 2206 hand-written checks of renaming and renumbering in an eighteenth (`make test-names`, which includes a property test of the renumbering over 600 generated maps), plus 764 mutation gates that introduce known
+1575 vectors across seventeen suites, 2206 hand-written checks of renaming and renumbering in an eighteenth (`make test-names`, which includes a property test of the renumbering over 600 generated maps), plus 765 mutation gates that introduce known
 faults and require each to be caught — because a suite that has never gone red
 is an assertion rather than a check. Each gate runs only the suites that compile
 the file it mutates, found by asking the compiler (`tests/gate.py`): a suite
