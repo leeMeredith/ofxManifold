@@ -3949,3 +3949,22 @@ outlines) and the total column says "point 1" or "point 2". Never saved, never
 in undo, never sent. Key "second" (V) and the new space explanation. Also: the
 missing test for the 3B-6g2 gate "An own output kept unique with _2" (script
 levels_own_outputs_links). 6 new mutation gates, 697 in all.
+
+### 3B-6i decided, 2026-12-22, after recon 3B-6i
+
+Recon: docs/briefs/2026-12-22-3B-6i-recon-report.md. This replaces "3B-6i
+added" above. Lee agreed to both parts.
+
+- **Recorded ownership, not numbers.** Every fault came from guessing an
+  output's owner from its spelling. Each output records its node and level;
+  names are read for that only when an older map is opened.
+- **Permanent numbers and the map's own id wait** for the map of maps, the
+  first thing outside a map that may need to point into one.
+- **Two builds.** 6i-1: in memory, files unchanged. 6i-2: the outputs file
+  records an owner, only when names and bindings do not already give it, so
+  a map that needs none saves byte for byte as before.
+- **For 6a**: any output may be renamed directly and keeps its owner. When
+  a node is renamed, an output that still has the node's name follows
+  (n3-2 to drum-2); one named by hand stays.
+- **A level inserted below** does not rename outputs: a receiver may be
+  listening for the name. The recorded level is the true one.
