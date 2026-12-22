@@ -164,5 +164,25 @@ void drawHalo(const Scene& s, NodeID id, float weight) {
     ofPopStyle();
 }
 
+void drawHaloOutline(const Scene& s, NodeID id, float weight, ofColor colour) {
+    const Model&      model    = *s.model;
+    const Manifold2D& manifold = s.plan ? *s.plan : model.manifold();
+    if (weight <= 0.0f || id >= manifold.nodeCount()) return;
+    const glm::vec2 p = s.renderer->toScreen(manifold.node(id).position);
+    const float r = nodeRadius(manifold, id);
+    const float K = (r + 30.0f) * (r + 30.0f) - r * r;   // as drawHalo
+    const float frac = model.mapping().outputFraction(id);
+    const float total = std::sqrt(r * r + K * weight);
+    const float core  = std::sqrt(r * r + K * weight * frac);
+
+    ofPushStyle();
+    ofNoFill();
+    ofSetLineWidth(1.5f);
+    ofSetColor(colour.r, colour.g, colour.b, 170);
+    ofDrawCircle(p.x, p.y, total);
+    if (frac > 0.0f) ofDrawCircle(p.x, p.y, core);
+    ofPopStyle();
+}
+
 } // namespace editor
 } // namespace ofxManifold

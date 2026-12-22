@@ -403,6 +403,13 @@ void drawMap(const Scene& s, const GridLook& look, const MapOverlay& o) {
 
     // Halos first, so they sit behind the nodes.
     // Halos always: each node's live share, the quantity the faders add up.
+    // The point not chosen, when there are two: outlines only, behind the
+    // nodes, in its colour (3B-6e).
+    if (s.otherEvaluation) {
+        for (const auto& wn : s.otherEvaluation->weights) {
+            drawHaloOutline(s, wn.id, wn.weight, s.otherColour);
+        }
+    }
     for (const auto& wn : evaluation.weights) drawHalo(s, wn.id, wn.weight);
 
     // Link lines, under the nodes: how the selected nodes connect to others.

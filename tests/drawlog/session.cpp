@@ -362,6 +362,24 @@ int main() {
     key(OF_KEY_DOWN);
     frame("level 1: its own shape, level 2 faint and wider");
 
+    // round 3B-6e: a second listening point. Appended, so every frame above
+    // is as it was. (tests/check_drawlog.py reads these frames by name.)
+    hold(OF_KEY_COMMAND); key('3'); release(OF_KEY_COMMAND);   // 3D view off
+    a.mouseMoved(sx(0.30f), sy(0.60f));
+    frame("one listening point");
+    key('V');
+    frame("V: a second listening point at the mouse, chosen");
+    hold(' ');
+    a.mousePressed(sx(0.30f) + 3, sy(0.60f), 0);               // the near one: 2
+    a.mouseDragged(sx(0.70f), sy(0.30f), 0);
+    frame("space-drag moves the nearest point only");
+    a.mouseReleased(sx(0.70f), sy(0.30f), 0);
+    release(' ');
+    a.mousePressed(sx(0.5f), sy(0.5f), 0);                     // not audition
+    a.mouseReleased(sx(0.5f), sy(0.5f), 0);
+    key('V');
+    frame("V again: one listening point");
+
     std::fwrite(drawlog().data(), 1, drawlog().size(), stdout);
     return 0;
 }

@@ -295,6 +295,8 @@ int main(int argc, char** argv) {
     Selection sel;
     Grid grid;
     Result last;
+    Listening listening;      // 3B-6e: the listening points, per script
+    int heldPoint = 0;
     History hist;
     ChartLayout layout;
     float chX = 0, chTop = 0, chW = 0, chH = 0;
@@ -935,6 +937,59 @@ int main(int argc, char** argv) {
                 ok = false;
                 why << "keepOnMap(" << x << ", " << y << ") gave " << got.x
                     << ", " << got.y << ", expected " << wx << ", " << wy;
+            }
+        } else if (kind == "LSTART" || kind == "LADD" || kind == "LREMOVE"
+                   || kind == "LPRESS" || kind == "LDRAG" || kind == "LGLIDE"
+                   || kind == "LLEVEL" || kind == "LEND") {
+            // 3B-6e: the listening points. One state per script; each line
+            // does one thing to it and names the state it should leave.
+            if (kind == "LSTART") {
+                float z; in >> z;
+                listening = Listening{};
+                listening.point[0].z = z;
+                heldPoint = 0;
+            } else if (kind == "LADD") {
+                int onMap; float mx, my, z; in >> onMap >> mx >> my >> z;
+                addSecond(listening,
+                          secondPlace(listening.point[0].at, onMap != 0, {mx, my}),
+                          z);
+            } else if (kind == "LREMOVE") {
+                removeSecond(listening);
+            } else if (kind == "LPRESS") {
+                float px, py, ax, ay, bx, by, mx, my;
+                in >> px >> py >> ax >> ay >> bx >> by >> mx >> my;
+                const glm::vec2 screens[2] = {{ax, ay}, {bx, by}};
+                heldPoint = pressListening(listening, {px, py}, screens);
+                moveListening(listening, heldPoint, {mx, my});
+            } else if (kind == "LDRAG") {
+                float mx, my; in >> mx >> my;
+                moveListening(listening, heldPoint, {mx, my});
+            } else if (kind == "LGLIDE") {
+                int dir, fine; float secs; in >> dir >> fine >> secs;
+                glideListening(listening, dir, fine != 0, secs);
+            } else if (kind == "LLEVEL") {
+                float z[2]; in >> z[0] >> z[1];
+                followLevel(listening, z);
+            } else {
+                endAudition(listening);
+            }
+            std::string tok;
+            in >> tok;                               // EXPECT
+            std::string want;
+            while (in >> tok) want += (want.empty() ? "" : " ") + tok;
+            std::string got = "count " + std::to_string(listening.count)
+                            + " chosen " + std::to_string(listening.chosen);
+            for (int i = 0; i < listening.count; ++i) {
+                const ListenPoint& p = listening.point[i];
+                got += " p" + std::to_string(i) + " " + num(p.at.x) + " "
+                     + num(p.at.y) + " " + num(p.z) + " " + (p.free ? "1" : "0");
+            }
+            const ListenPoint& c = chosenPoint(listening);
+            got += " follow " + num(c.at.x) + " " + num(c.at.y) + " " + num(c.z);
+            if (ok && !sameState(want, got)) {
+                ok = false;
+                why << kind << " after step " << step << ": want " << want
+                    << ", got " << got;
             }
         } else if (kind == "GLIDE") {
             float z, secs, want; int dir, fine; std::string kw;

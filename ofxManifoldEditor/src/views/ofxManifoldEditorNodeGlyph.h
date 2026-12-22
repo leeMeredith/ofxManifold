@@ -22,6 +22,10 @@ void drawNode(const Scene& s, NodeID id);
 
 // Its live share at the listening point, behind it.
 void drawHalo(const Scene& s, NodeID id, float weight);
+// The same sizes as outlines only, in the second listening point's colour
+// (3B-6e): the point that is not chosen shows where it is heard without
+// competing with the chosen point's filled halos.
+void drawHaloOutline(const Scene& s, NodeID id, float weight, ofColor colour);
 
 } // namespace editor
 } // namespace ofxManifold

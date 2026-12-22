@@ -164,9 +164,17 @@ void drawChart(const Scene& s, const ChartLayout& chart,
         text("silence " + ofToString(silence, 3), tx, chart.top + 2.0f * lh + 6.0f);
         text("total   " + ofToString(outputsTotal + silence, 3), tx,
              chart.top + 3.0f * lh + 6.0f);
+        if (s.pointNumber > 0) {
+            text("point " + std::to_string(s.pointNumber), tx,
+                 chart.top + 4.0f * lh + 6.0f);
+        }
     } else {
         text("listening point", tx, chart.top + lh + 6.0f);
         text("outside the map", tx, chart.top + 2.0f * lh + 6.0f);
+        if (s.pointNumber > 0) {
+            text("point " + std::to_string(s.pointNumber), tx,
+                 chart.top + 3.0f * lh + 6.0f);
+        }
     }
 
     // Hover: the full name and level of whatever bar is under the mouse, so

@@ -32,6 +32,70 @@ float glide(float z, int direction, bool fine, float seconds) {
              * (fine ? kGlidePerSecondFine : kGlidePerSecond) * seconds;
 }
 
+const ListenPoint& chosenPoint(const Listening& l) {
+    return l.point[l.chosen];
+}
+
+namespace {
+float dist(glm::vec2 a, glm::vec2 b) { return std::hypot(a.x - b.x, a.y - b.y); }
+} // namespace
+
+glm::vec2 secondPlace(glm::vec2 first, bool mouseOnMap, glm::vec2 mouse) {
+    glm::vec2 at = keepOnMap(mouseOnMap ? mouse : glm::vec2(0.5f, 0.5f));
+    if (dist(at, first) <= kSecondTooNear) {
+        at.x += at.x + kSecondNudge <= 1.0f ? kSecondNudge : -kSecondNudge;
+    }
+    return at;
+}
+
+void addSecond(Listening& l, glm::vec2 at, float z) {
+    if (l.count == 2) return;
+    l.point[1] = ListenPoint{keepOnMap(at), z, false};
+    l.count = 2;
+    l.chosen = 1;
+}
+
+void removeSecond(Listening& l) {
+    if (l.count == 1) return;
+    l.count = 1;
+    l.chosen = 0;
+}
+
+int pressListening(Listening& l, glm::vec2 press, const glm::vec2 screens[2]) {
+    if (l.count == 2) {
+        const float d0 = dist(press, screens[0]);
+        const float d1 = dist(press, screens[1]);
+        constexpr float kTie = 1e-4f;   // pixels
+        if (std::fabs(d0 - d1) > kTie) l.chosen = d1 < d0 ? 1 : 0;
+    }
+    return l.chosen;
+}
+
+void moveListening(Listening& l, int i, glm::vec2 at) {
+    l.point[i].at = keepOnMap(at);
+}
+
+void glideListening(Listening& l, int direction, bool fine, float seconds) {
+    for (int i = 0; i < l.count; ++i) {
+        if (i != l.chosen) {
+            l.point[i].free = true;       // keeps the height it has
+        } else {
+            l.point[i].z = glide(l.point[i].z, direction, fine, seconds);
+            l.point[i].free = true;
+        }
+    }
+}
+
+void followLevel(Listening& l, const float z[2]) {
+    for (int i = 0; i < l.count; ++i) {
+        if (!l.point[i].free) l.point[i].z = z[i];
+    }
+}
+
+void endAudition(Listening& l) {
+    for (ListenPoint& p : l.point) p.free = false;
+}
+
 ChartLevels chartLevels3D(const Model& model, const Selection& sel,
                           const Evaluation& floor, float z) {
     const Map3D& map = model.map3d();

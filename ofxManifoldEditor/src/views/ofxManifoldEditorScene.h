@@ -78,6 +78,13 @@ struct Scene {
     // Every point of a player with several (3B-2g), on the map and in the
     // 3D view. Empty: the listening point alone, as the editor has it.
     std::vector<PointMark> points;
+    // The editor's second listening point (3B-6e): where the one not
+    // chosen is heard, drawn as outline halos in its colour. Null: none.
+    const Evaluation* otherEvaluation = nullptr;
+    ofColor           otherColour;
+    // Which point the faders follow, "point 1" or "point 2" in the total
+    // column. 0: one point, nothing said.
+    int               pointNumber = 0;
 };
 
 // The snapping grid, as it is drawn. A preference of the editing session,

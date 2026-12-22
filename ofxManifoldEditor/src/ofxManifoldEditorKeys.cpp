@@ -237,6 +237,9 @@ std::vector<KeyGroup> keyMap(const KeyContext& ctx) {
     g.push_back({"listen", {
         entry("audition", "space", "hold to audition", !drag, dragging),
         entry("lock", "v", "lock audition on or off", !drag, dragging),
+        entry("second", "V", ctx.secondPoint ? "second listening point off"
+                                             : "second listening point on",
+              !drag, dragging),
     }, {}});
 
     g.push_back({"file", {

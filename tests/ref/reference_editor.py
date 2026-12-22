@@ -21,6 +21,7 @@ vector changes in the same commit, visibly.
 import math
 import re
 import sys
+from dataclasses import dataclass, field
 
 sys.path.insert(0, "tests/ref")
 import reference_grids as G       # noqa: E402  snapping, independently
@@ -2020,7 +2021,7 @@ class Editor:
             ("stepvalue", nd and bool(self.defs) and bool(sel)),
             ("editvalue", nd and bool(self.defs)),
             ("removevalue", nd and bool(self.defs)),
-            ("audition", nd), ("lock", nd),
+            ("audition", nd), ("lock", nd), ("second", nd),
             ("undo", nd and can_undo), ("redo", nd and can_redo),
             ("save", nd), ("saveas", nd), ("open", nd),
             ("userig", nd), ("saverig", nd and outs > 0), ("empty", nd),
@@ -2197,6 +2198,30 @@ LABELS = {"place": "place", "join": "join", "unjoin": "unjoin",
           "joincells": "join the grid cells",
           "stepvalue": "value", "removevalue": "remove value",
           "shape": "shape", "unshape": "back over the column"}
+
+
+@dataclass
+class LPoint:
+    x: float = 0.5
+    y: float = 0.5
+    z: float = 0.0
+    free: bool = False
+
+
+@dataclass
+class Listening:
+    """3B-6e, restated: one or two listening points, which is chosen, and
+    what the faders follow. A point whose height is not free sits on the
+    current level; a free one keeps the height it was glided to."""
+    pts: list = field(default_factory=lambda: [LPoint()])
+    chosen: int = 0
+
+    def state(self):
+        s = f"count {len(self.pts)} chosen {self.chosen}"
+        for i, p in enumerate(self.pts):
+            s += f" p{i} {fmt(p.x)} {fmt(p.y)} {fmt(p.z)} {int(p.free)}"
+        c = self.pts[self.chosen]
+        return s + f" follow {fmt(c.x)} {fmt(c.y)} {fmt(c.z)}"
 
 
 class Script:
@@ -2686,6 +2711,83 @@ class Script:
         self.out.append(f"GLIDE {fmt(z)} {direction} {int(fine)} {fmt(seconds)}"
                         f" EXPECT {fmt(z2)}")
         return z2
+
+    # ---- 3B-6e: the listening points ----
+
+    def l_start(self, z):
+        self.lis = Listening([LPoint(0.5, 0.5, z, False)])
+        self.held = 0
+        self.out.append(f"LSTART {fmt(z)} EXPECT {self.lis.state()}")
+
+    def l_add(self, on_map, mx, my, z):
+        """V with one point: at the mouse if over the map, else the centre,
+        kept on the map; within 0.05 of point 1 it is moved 0.15 right, or
+        left if that would leave the map. Chosen, on the current level."""
+        L = self.lis
+        if len(L.pts) == 1:
+            x, y = (mx, my) if on_map else (0.5, 0.5)
+            x, y = min(max(x, 0.0), 1.0), min(max(y, 0.0), 1.0)
+            if math.dist((x, y), (L.pts[0].x, L.pts[0].y)) <= 0.05:
+                x = x + 0.15 if x + 0.15 <= 1.0 else x - 0.15
+            L.pts.append(LPoint(x, y, z, False))
+            L.chosen = 1
+        self.out.append(f"LADD {int(on_map)} {fmt(mx)} {fmt(my)} {fmt(z)}"
+                        f" EXPECT {L.state()}")
+
+    def l_remove(self):
+        L = self.lis
+        if len(L.pts) == 2:
+            L.pts.pop()
+            L.chosen = 0
+        self.out.append(f"LREMOVE EXPECT {L.state()}")
+
+    def l_press(self, press, screens, at):
+        """An audition press: the nearest point (screen terms), a tie to the
+        chosen one, becomes chosen and goes to the press (map place `at`)
+        and is the one a drag then moves."""
+        L = self.lis
+        if len(L.pts) == 2:
+            d = [math.dist(press, s) for s in screens]
+            if abs(d[0] - d[1]) > 1e-4:
+                L.chosen = 0 if d[0] < d[1] else 1
+        self.held = L.chosen
+        p = L.pts[self.held]
+        p.x, p.y = min(max(at[0], 0.0), 1.0), min(max(at[1], 0.0), 1.0)
+        self.out.append(f"LPRESS {fmt(press[0])} {fmt(press[1])} "
+                        f"{fmt(screens[0][0])} {fmt(screens[0][1])} "
+                        f"{fmt(screens[1][0])} {fmt(screens[1][1])} "
+                        f"{fmt(at[0])} {fmt(at[1])} EXPECT {L.state()}")
+
+    def l_drag(self, at):
+        p = self.lis.pts[self.held]
+        p.x, p.y = min(max(at[0], 0.0), 1.0), min(max(at[1], 0.0), 1.0)
+        self.out.append(f"LDRAG {fmt(at[0])} {fmt(at[1])} EXPECT {self.lis.state()}")
+
+    def l_glide(self, direction, fine, seconds):
+        """Up or down held: the chosen point's height glides and is free;
+        the other keeps the height it has."""
+        L = self.lis
+        step = 0.05 if fine else 0.25
+        for i, p in enumerate(L.pts):
+            if i == L.chosen:
+                p.z += direction * step * seconds
+            p.free = True
+        self.out.append(f"LGLIDE {direction} {int(fine)} {fmt(seconds)}"
+                        f" EXPECT {L.state()}")
+
+    def l_level(self, z0, z1):
+        """The current level changed: every point that is not free takes the
+        height of that level under it."""
+        L = self.lis
+        for p, z in zip(L.pts, (z0, z1)):
+            if not p.free:
+                p.z = z
+        self.out.append(f"LLEVEL {fmt(z0)} {fmt(z1)} EXPECT {L.state()}")
+
+    def l_end(self):
+        for p in self.lis.pts:
+            p.free = False
+        self.out.append(f"LEND EXPECT {self.lis.state()}")
 
     def taps(self):
         self.out.append("TAPS " + (" ".join(self.ed.taps(self.sel)) or "NONE"))
@@ -3301,6 +3403,7 @@ def build():
     build_levels_b(out)
     build_levels_c(out)
     build_levels_d(out)
+    build_listening(out)
     build_values(out)
     build_layout(out)
     build_overlap(out)
@@ -4084,6 +4187,27 @@ def build_levels_d(out):
     t.do("remove")
     t.end()
 
+    t = Script(out, "levels_own_outputs_links",
+               "3B-6g2 follow-up: an own output kept unique with _2 (front-2_2) "
+               "still belongs to its node. On the example map: a level, back "
+               "down, another above it -- its names are taken, so _2. (a) with "
+               "O selected there, the lines run from O to the compass nodes; "
+               "(b) a further level copied from that one: O's copy feeds the "
+               "compass nodes' copies and no output of its own, so the lines "
+               "are the same and no line names O itself")
+    t.do("example")
+    t.do("newlevel", 1)
+    t.do("leveldown")
+    t.do("newlevel", 1)
+    t.select("O"); t.lines()                # (a) on the level with front-2_2
+    t.select("C"); t.lines()
+    t.select("front"); t.lines()
+    t.do("newlevel", 1)                     # (b) copied from that level
+    t.select("O"); t.lines()
+    t.select("C"); t.lines()
+    t.select("front"); t.lines()
+    t.end()
+
 
 
 def build_values(out):
@@ -4842,6 +4966,88 @@ def build_cells(out):
     t.select("A"); t.lines()                # bound to nothing: none
     t.select("front"); t.lines()            # the line in from O
     t.end()
+
+def build_listening(out):
+    out.append("#" + "-" * 68)
+    out.append("# ROUND 3B-6e: A SECOND LISTENING POINT")
+    out.append("#")
+    out.append("# V adds point 2 (or takes it away); the faders follow the point moved")
+    out.append("# last. State only: the Python model restates it on its own.")
+    out.append("#" + "-" * 68)
+
+    t = Script(out, "second_add_remove",
+               "V adds point 2 at the mouse when over the map, else at the "
+               "centre; too near point 1 it moves 0.15 right, or left at the "
+               "right edge; it is chosen and on the current level; V again "
+               "removes it and point 1 is chosen")
+    t.l_start(1.0)
+    t.l_add(True, 0.8, 0.3, 1.0)            # at the mouse
+    t.l_remove()
+    t.l_add(False, 0.9, 0.9, 1.0)           # off the map: the centre
+    t.l_remove()
+    t.l_add(True, 0.52, 0.5, 1.0)           # too near point 1 (at the centre): right
+    t.l_remove()
+    t.l_press((10, 10), [(0, 0), (0, 0)], (0.95, 0.5))   # point 1 to 0.95, 0.5
+    t.l_add(True, 0.97, 0.5, 1.0)           # too near, no room right: left
+    t.l_remove()
+    t.l_add(True, 1.4, 0.8, 1.0)            # past the map's edge, kept on: x 1.0
+    t.end()
+
+    t = Script(out, "second_press",
+               "an audition press picks the nearest point in screen terms, a "
+               "tie to the chosen one; it goes to the press and is the one "
+               "moved until release, even past the other; both stay on the map")
+    t.l_start(1.0)
+    t.l_add(True, 0.8, 0.3, 1.0)            # chosen: 2
+    t.l_press((110, 100), [(100, 100), (400, 100)], (0.2, 0.5))   # nearer 1
+    t.l_drag((0.9, 0.5))                    # past point 2: still point 1
+    t.l_drag((1.3, 0.5))                    # off the map: kept on it
+    t.l_press((390, 100), [(100, 100), (400, 100)], (0.7, 0.4))   # nearer 2
+    t.l_press((250, 100), [(100, 100), (400, 100)], (0.5, 0.5))   # a tie: the chosen
+    t.l_press((100, 100), [(100, 100), (100, 100)], (0.3, 0.3))   # on top: the chosen
+    t.end()
+
+    t = Script(out, "second_glide",
+               "up or down glides the chosen point only, and the other keeps "
+               "its height while auditioning; when audition ends both return "
+               "to the current level")
+    t.l_start(1.0)
+    t.l_add(True, 0.8, 0.3, 1.0)
+    t.l_glide(1, False, 0.5)                # point 2 up by 0.125
+    t.l_glide(1, True, 1.0)                 # fine: 0.05
+    t.l_glide(-1, False, 1.0)
+    t.l_end()
+    t.l_level(1.0, 1.0)
+    t.end()
+
+    t = Script(out, "second_other_level",
+               "two points on level 1 (heights 1.0 and 1.2 there); one glides "
+               "up to level 2, so the current level changes: the other is "
+               "still at its level 1 height. Choosing the other shows the "
+               "level it has reached; audition ends and both are on the "
+               "current level")
+    t.l_start(1.0)
+    t.l_add(True, 0.8, 0.3, 1.2)
+    t.l_glide(1, False, 4.0)                # point 2: 1.2 -> 2.2, level 2
+    t.l_level(2.0, 2.3)                     # the current level is level 2 now
+    t.l_press((10, 10), [(10, 10), (400, 100)], (0.2, 0.5))   # choose point 1
+    t.l_level(2.0, 2.3)                     # point 1 free still: height 1.0
+    t.l_glide(1, False, 1.0)
+    t.l_end()
+    t.l_level(2.0, 2.3)
+    t.end()
+
+    t = Script(out, "second_glide_first",
+               "the first point glides up to level 2; point 2 is still at its "
+               "level 1 height")
+    t.l_start(1.0)
+    t.l_add(True, 0.8, 0.3, 1.2)
+    t.l_press((400, 100), [(100, 100), (400, 100)], (0.8, 0.3))   # chose 2 anyway
+    t.l_press((100, 100), [(100, 100), (400, 100)], (0.5, 0.5))   # choose 1
+    t.l_glide(1, False, 4.0)
+    t.l_level(2.0, 2.3)
+    t.end()
+
 
 if __name__ == "__main__":
     sys.exit(main())

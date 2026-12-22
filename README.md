@@ -309,8 +309,11 @@ either file of a pair. Node shape shows what a node does with its share --
 circle for one output, triangle for several, hollow square for none -- and its
 fill shows how much reaches an output. The listening point stays on the map and
 the faders always show its levels; hold space to audition, so dragging moves
-that point and never a node, and the chart along the bottom shows every output,
-and silence, live, while a halo on each node shows its share -- green where it
+the listening point nearest your press and never a node (`V` adds a second
+listening point at the mouse, or takes it away: both show on the map, and the
+faders, the values line and the level shown follow the one you moved last, so
+you can compare two places; it is never saved), and the chart along the bottom
+shows every output, and silence, live, while a halo on each node shows its share -- green where it
 reaches an output, grey where it goes to silence. With auto-output on (the
 default, `p` to toggle), each new node gets its own output; `O` removes the
 current one. Free, square, triangular and polar grids, all rotatable; hold alt
@@ -412,7 +415,7 @@ Vectors are classed by where their authority comes from:
 | `CROSS` | an independent implementation | the two disagree |
 | `SPEC` | a rule we invented | we are inconsistent with ourselves |
 
-1495 vectors across seventeen suites, plus 691 mutation gates that introduce known
+1501 vectors across seventeen suites, plus 697 mutation gates that introduce known
 faults and require each to be caught — because a suite that has never gone red
 is an assertion rather than a check. Each gate runs only the suites that compile
 the file it mutates, found by asking the compiler (`tests/gate.py`): a suite

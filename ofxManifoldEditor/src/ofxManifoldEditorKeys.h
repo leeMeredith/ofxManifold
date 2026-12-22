@@ -35,6 +35,7 @@ struct KeyContext {
     bool      canRedo     = false;
     bool      dragging    = false;   // a node drag in progress
     bool      auditioning = false;
+    bool      secondPoint = false;   // a second listening point is on (3B-6e)
     GridShape grid        = GridShape::Lattice;
     bool      triangles   = false;   // the lattice is the triangular one
     int       spokes      = 8;       // the polar grid's spokes

@@ -3935,3 +3935,17 @@ mutation gates, 689 in all.
 draw scaled by 1/k, measures unchanged; the key page's background is opaque and
 its dimmed keys are readable (side panel unchanged); run_gates.py fails when
 --only matches no gate. 2 new mutation gates, 691 in all.
+
+3B-6e done: V adds a second listening point to the editor, V again takes it away.
+The state is pure (Listening in ofxManifoldEditorListening: two points, each
+with its place, height and "height is free" flag, and which is chosen); the app
+holds one in place of auditionPoint/auditionZ/zFree. A press picks the nearest
+point in screen terms (a tie to the chosen one) and that point is moved until
+release; up and down glide the chosen point only, the other is fixed at its
+height when a glide starts, and both return to the current level when audition
+ends. The faders, values line and level shown follow the chosen point; with two
+points the map draws both (numbered, chosen ringed, the other's halos as
+outlines) and the total column says "point 1" or "point 2". Never saved, never
+in undo, never sent. Key "second" (V) and the new space explanation. Also: the
+missing test for the 3B-6g2 gate "An own output kept unique with _2" (script
+levels_own_outputs_links). 6 new mutation gates, 697 in all.

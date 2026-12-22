@@ -157,12 +157,15 @@ private:
     float       columnX() const;
 
     // Audition: dragging moves the listening point and can NEVER move a node.
-    glm::vec2 auditionPoint{0.5f, 0.5f};
-    // Its height (round 3A-6): the current level's under the point, until
-    // up or down, held while auditioning, glides it (zFree); back on the
-    // current level when audition ends.
-    float     auditionZ = 0.0f;
-    bool      zFree     = false;
+    // One listening point, or two (3B-6e: V). Each has its place and its
+    // height (round 3A-6): the current level's under the point, until up or
+    // down, held while auditioning, glides it (free); back on the current
+    // level when audition ends. The chosen one -- moved last -- is what the
+    // faders, the values line and the level shown follow. Never saved.
+    ofxManifold::editor::Listening listening;
+    int       heldPoint = 0;            // the point this press moves
+    bool      followReached = false;    // a free point was just chosen: show its level
+    ofxManifold::Evaluation evaluationOther;   // the point not chosen, when there are two
     int       glideDir  = 0;            // +1 up, -1 down, 0 not held
     bool      auditionHeld   = false;
     bool      auditionLocked = false;

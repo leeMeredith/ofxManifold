@@ -87,6 +87,62 @@ DotColumn dotColumn(const Model& model, float top, float bottom,
                     bool listening, const Evaluation& floor,
                     const Evaluation3D& e, bool above);
 
+// ---- the listening points (3B-6e) -----------------------------------------
+//
+// One listening point, or two. Each has its own place, its own height and a
+// "height is free" flag: a point whose height is not free sits on the
+// current level, wherever it is; a free one keeps the height it was glided
+// to. One of them is CHOSEN -- the one moved last -- and the faders, the
+// values line and the level shown follow it. This is the editor's own
+// state: never saved, never in undo, never sent.
+//
+// The app turns presses and keys into these calls and, each frame, sets the
+// height of every point that is not free to its level's height under it
+// (followLevel). Everything else is decided here, so it is tested by script.
+struct ListenPoint {
+    glm::vec2 at{0.5f, 0.5f};
+    float     z    = 0.0f;
+    bool      free = false;     // height was glided to, not the level's
+};
+
+struct Listening {
+    ListenPoint point[2];
+    int         count  = 1;     // 1 or 2
+    int         chosen = 0;     // 0 or 1, below count
+};
+
+// The chosen point: the one the faders, the values and the level follow.
+const ListenPoint& chosenPoint(const Listening& l);
+
+// Where V puts point 2: at `mouse` if it is over the map, else the map's
+// centre, kept on the map; within kSecondTooNear of point 1 it is moved
+// kSecondNudge to the right, or to the left if that would leave the map.
+constexpr float kSecondTooNear = 0.05f;
+constexpr float kSecondNudge   = 0.15f;
+glm::vec2 secondPlace(glm::vec2 first, bool mouseOnMap, glm::vec2 mouse);
+
+// Point 2 is added at `at`, on the current level (z, not free), and chosen.
+// Nothing happens if it is there already.
+void addSecond(Listening& l, glm::vec2 at, float z);
+// Point 2 is taken away and point 1 is chosen. Nothing if there is one point.
+void removeSecond(Listening& l);
+
+// An audition press at `press` (screen) with the points at screens[0..1]:
+// the nearest point becomes chosen, a tie going to the chosen one. Returns
+// it; the app moves THAT point (moveListening) until release.
+int pressListening(Listening& l, glm::vec2 press, const glm::vec2 screens[2]);
+// Point i goes to `at`, kept on the map.
+void moveListening(Listening& l, int i, glm::vec2 at);
+
+// Up or down held for `seconds`: the chosen point glides and its height is
+// free. The other keeps the height it has -- it is made free too, so a
+// current level that changes with the glide cannot take it along.
+void glideListening(Listening& l, int direction, bool fine, float seconds);
+// Each point that is not free takes its level's height: z[i] under it.
+void followLevel(Listening& l, const float z[2]);
+// Audition ended: every point is back on the current level.
+void endAudition(Listening& l);
+
 // Every node value at the listening point (round 3A-7), in the order the
 // values were made: read through the 3D weights, so it blends as the point
 // glides between levels; off the map or outside the levels, each value's

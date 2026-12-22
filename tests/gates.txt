@@ -3686,3 +3686,35 @@ gate: The key page's background lets the panel show through
 file: ofxManifoldEditor/src/views/ofxManifoldEditorKeyPanel.cpp
 find:     ofSetColor(18, 20, 26);   // opaque: nothing of the panel shows through
 replace:     ofSetColor(18, 20, 26, 240);
+
+# ---- the second listening point (3B-6e) ----
+
+gate: A press picks the far listening point
+file: ofxManifoldEditor/src/ofxManifoldEditorListening.cpp
+find:         if (std::fabs(d0 - d1) > kTie) l.chosen = d1 < d0 ? 1 : 0;
+replace:         if (std::fabs(d0 - d1) > kTie) l.chosen = d1 > d0 ? 1 : 0;
+
+gate: A glide moves both listening points
+file: ofxManifoldEditor/src/ofxManifoldEditorListening.cpp
+find:             l.point[i].free = true;       // keeps the height it has
+replace:             l.point[i].z = glide(l.point[i].z, direction, fine, seconds); l.point[i].free = true;
+
+gate: A glide leaves the other point following the level
+file: ofxManifoldEditor/src/ofxManifoldEditorListening.cpp
+find:             l.point[i].free = true;       // keeps the height it has
+replace:             (void)i;
+
+gate: The second listening point may land on the first
+file: ofxManifoldEditor/src/ofxManifoldEditorListening.cpp
+find:     if (dist(at, first) <= kSecondTooNear) {
+replace:     if (dist(at, first) < 0.0f) {
+
+gate: Removing the second listening point leaves it chosen
+file: ofxManifoldEditor/src/ofxManifoldEditorListening.cpp
+find:     l.chosen = 0;
+replace:     l.chosen = 1;
+
+gate: The faders always follow listening point 1
+file: ofxManifoldEditor/src/ofxManifoldEditorListening.cpp
+find:     return l.point[l.chosen];
+replace:     return l.point[0];

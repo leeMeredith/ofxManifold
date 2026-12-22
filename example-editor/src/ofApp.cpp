@@ -3,6 +3,13 @@
 using namespace ofxManifold;
 using namespace ofxManifold::editor;
 
+namespace {
+// The two points' colours: the player's (example-osc pointColour 1 and 2).
+ofColor pointColourOf(int number) {
+    return number == 1 ? ofColor(120, 200, 160) : ofColor(255, 150, 90);
+}
+} // namespace
+
 // ===========================================================================
 // app -- assembling the pieces
 // ===========================================================================
@@ -111,29 +118,43 @@ void ofApp::update() {
     // 3B-5e): every node where it is on this level. Kept at one address, so
     // the renderer and the evaluator read it as it changes.
     shown = model.levelPlan();
-    evaluator->reset();
-    evaluation = evaluator->evaluate(auditionPoint);
-
-    // The listening point's height: gliding while up or down is held in
-    // audition, otherwise on the current level under the point.
-    if (!auditioning()) { zFree = false; glideDir = 0; }
+    // Each listening point is read at its own height, by the same path the
+    // one point always took (3B-6e). `evaluation` is the chosen one's.
+    if (!auditioning()) { endAudition(listening); glideDir = 0; }
     if (glideDir != 0) {
-        auditionZ = glide(auditionZ, glideDir, ofGetKeyPressed(OF_KEY_SHIFT),
-                          float(ofGetLastFrameTime()));
-        zFree = true;
-        message = "listening at " + ofToString(auditionZ, 2);
+        glideListening(listening, glideDir, ofGetKeyPressed(OF_KEY_SHIFT),
+                       float(ofGetLastFrameTime()));
+        message = "listening at " + ofToString(chosenPoint(listening).z, 2);
         messageTime = 1.0f;
+    }
+    Evaluation evals[2];
+    for (int i = 0; i < listening.count; ++i) {
+        const ListenPoint& p = listening.point[i];
+        evaluator->reset();
+        evals[i] = evaluator->evaluate(p.at);
+        // A free height: between levels the map is the shape of the slice
+        // at that height.
+        if (p.free) evals[i] = model.floorAt(glm::vec3(p.at, p.z));
+    }
+    const ListenPoint& chosen = chosenPoint(listening);
+    if (glideDir != 0 || (followReached && chosen.free)) {
         // The level the point reaches becomes the one shown -- its names,
         // colours and bends on the map -- and stays when audition ends
         // (3B-2e), as example-osc follows its point.
-        // Between levels the map is the shape of the slice at this height.
-        evaluation = model.floorAt(glm::vec3(auditionPoint, auditionZ));
-        const LevelID reached = levelReached(model, evaluation, auditionZ);
+        const LevelID reached = levelReached(model, evals[listening.chosen],
+                                             chosen.z);
         if (reached != model.currentLevel()) model.goToLevel(reached);
-    } else if (zFree) {
-        evaluation = model.floorAt(glm::vec3(auditionPoint, auditionZ));
     }
-    if (!zFree) auditionZ = listenStart(model, evaluation);
+    followReached = false;
+    // The points that are not free sit on the current level.
+    float levelZ[2] = {0.0f, 0.0f};
+    for (int i = 0; i < listening.count; ++i) {
+        levelZ[i] = listenStart(model, evals[i]);
+    }
+    followLevel(listening, levelZ);
+    evaluation = evals[listening.chosen];
+    evaluationOther = listening.count == 2 ? evals[1 - listening.chosen]
+                                           : Evaluation{};
     if (refusedFlash > 0.0f) refusedFlash -= 1.0f / 60.0f;
     if (messageTime > 0.0f) messageTime -= 1.0f / 60.0f;
 
@@ -158,8 +179,24 @@ void ofApp::draw() {
     sc.evaluation = &evaluation;
     sc.plan = &shown;
     sc.text = &text;
-    sc.listeningPoint = auditionPoint;
-    sc.listeningZ = auditionZ;
+    sc.listeningPoint = chosenPoint(listening).at;
+    sc.listeningZ = chosenPoint(listening).z;
+    if (listening.count == 2) {
+        // Both points, numbered, in the player's two colours; the chosen
+        // one ringed. The other's halos are outlines (3B-6e).
+        for (int i = 0; i < 2; ++i) {
+            PointMark m;
+            m.position = listening.point[i].at;
+            m.z = listening.point[i].z;
+            m.colour = pointColourOf(i + 1);
+            m.number = i + 1;
+            m.chosen = i == listening.chosen;
+            sc.points.push_back(m);
+        }
+        sc.otherEvaluation = &evaluationOther;
+        sc.otherColour = pointColourOf(2 - listening.chosen);
+        sc.pointNumber = listening.chosen + 1;
+    }
     sc.auditioning = auditioning();
     sc.panelLeft = panelLeft;
     sc.panelBottom = panelBottom;
@@ -225,7 +262,7 @@ void ofApp::draw() {
     if (show3D) drawLevelView(sc, cam, view3D);
     // What reaches the room at the listening point, height included; with
     // one level exactly the 2D reading.
-    drawChart(sc, chart, chartLevels3D(model, selection, evaluation, auditionZ));
+    drawChart(sc, chart, chartLevels3D(model, selection, evaluation, chosenPoint(listening).z));
     if (keys == Keys::Hidden) {
         // Only a "?" to come back by -- and a message, while it lasts, along
         // the bottom of the map, so a refusal is still said.
@@ -384,7 +421,19 @@ void ofApp::mousePressed(int x, int y, int) {
     // mid-drag does not turn a listening drag into an editing one.
     pressAudition = auditioning();
     if (pressAudition) {
-        auditionPoint = keepOnMap(renderer->toManifold(screen));
+        // The point nearest the press, on the map in screen terms, is the
+        // one moved until release, even past the other (3B-6e).
+        glm::vec2 at[2];
+        for (int i = 0; i < listening.count; ++i) {
+            at[i] = renderer->toScreen(listening.point[i].at);
+        }
+        const int before = listening.chosen;
+        heldPoint = pressListening(listening, screen, at);
+        moveListening(listening, heldPoint, renderer->toManifold(screen));
+        // Choosing a point whose height is free shows the level it reached.
+        if (heldPoint != before && listening.point[heldPoint].free) {
+            followReached = true;
+        }
         return;
     }
 
@@ -448,7 +497,7 @@ void ofApp::mouseDragged(int x, int y, int) {
     }
     if (pressInChart) return;
     if (pressAudition) {
-        auditionPoint = keepOnMap(renderer->toManifold(screen));
+        moveListening(listening, heldPoint, renderer->toManifold(screen));
         return;
     }
     if (pressingEmpty) {
@@ -606,6 +655,7 @@ std::string ofApp::keyId(int key) const {
     case 'p':                                       return "autooutput";
     case ' ':                                       return "audition";
     case 'v':                                       return "lock";
+    case 'V':                                       return "second";
     case OF_KEY_UP: case OF_KEY_DOWN:               return "levelswitch";
     case 'n': case 'N':                             return "newlevel";
     case 'y': case 'Y': case 'h': case 'H':         return "raise";
@@ -650,6 +700,7 @@ KeyContext ofApp::keyContext() const {
     ctx.canRedo = history.canRedo();
     ctx.dragging = dragging;
     ctx.auditioning = auditioning();
+    ctx.secondPoint = listening.count == 2;
     ctx.grid = kind == GridKind::Free ? GridShape::Free
              : kind == GridKind::Polar ? GridShape::Polar
              : GridShape::Lattice;
@@ -1015,6 +1066,22 @@ void ofApp::keyPressed(int key) {
 
     // ---- listening ----
     if (id == "audition") { auditionHeld = true; return; }
+    if (id == "second") {
+        if (listening.count == 1) {
+            const bool over = mapArea().inside(mouse.x, mouse.y);
+            addSecond(listening,
+                      secondPlace(listening.point[0].at, over,
+                                  over ? renderer->toManifold(mouse)
+                                       : glm::vec2(0.5f, 0.5f)),
+                      chosenPoint(listening).z);
+            message = "second point on -- hold space and drag either one; V removes it";
+        } else {
+            removeSecond(listening);
+            message = "second point off";
+        }
+        messageTime = 2.5f;
+        return;
+    }
     if (id == "lock") {
         auditionLocked = !auditionLocked;
         message = auditionLocked ? "audition locked on -- v to return to editing"
