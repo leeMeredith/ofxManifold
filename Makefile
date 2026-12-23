@@ -381,29 +381,30 @@ ROOM_VEC = tests/vectors/room.vec
 $(ROOM_VEC): tests/ref/reference_room.py
 	@python3 tests/ref/reference_room.py
 
+# QT_QPA_PLATFORM=offscreen lets sclang start with no display (Linux, CI). The
+# Mac app has only the cocoa Qt plugin and quits at once if it is set, so it is
+# set off Darwin only. SCRUN runs one check file; when sclang prints neither
+# GREEN nor RED (it did not start), the last 15 lines are shown, never nothing.
+SC_ENV := $(if $(filter Darwin,$(shell uname -s)),,QT_QPA_PLATFORM=offscreen)
+define SCRUN
+	@out=$$($(SC_ENV) "$(SCLANG)" $(1) 2>&1); \
+	  echo "$$out" | grep -E "^  (pass|FAIL)|GREEN|RED"; \
+	  echo "$$out" | grep -qE "GREEN|RED" || { echo "  sclang printed neither GREEN nor RED; last 15 lines:"; echo "$$out" | tail -n 15; }; \
+	  echo "$$out" | grep -q GREEN
+endef
+
 sc: $(MUSIC_VEC) $(ROOM_VEC)
 	@test -x "$(SCLANG)" || { echo "  sclang not found -- install SuperCollider, or make sc SCLANG=/path/to/sclang"; exit 1; }
-	@out=$$(QT_QPA_PLATFORM=offscreen "$(SCLANG)" tests/sc/check_music.scd 2>&1); \
-	  echo "$$out" | grep -E "^  (pass|FAIL)|GREEN|RED"; \
-	  echo "$$out" | grep -q GREEN && \
-	out=$$(QT_QPA_PLATFORM=offscreen "$(SCLANG)" tests/sc/check_room.scd 2>&1); \
-	  echo "$$out" | grep -E "^  (pass|FAIL)|GREEN|RED"; \
-	  echo "$$out" | grep -q GREEN
+	$(call SCRUN,tests/sc/check_music.scd)
+	$(call SCRUN,tests/sc/check_room.scd)
 
 sc-live:
 	@test -x "$(SCLANG)" || { echo "  sclang not found -- install SuperCollider, or make sc-live SCLANG=/path/to/sclang"; exit 1; }
-	@out=$$(QT_QPA_PLATFORM=offscreen "$(SCLANG)" tests/sc/check_patch_live.scd 2>&1); \
-	  echo "$$out" | grep -E "^  (pass|FAIL)|GREEN|RED"; \
-	  echo "$$out" | grep -q GREEN && \
-	out=$$(QT_QPA_PLATFORM=offscreen "$(SCLANG)" tests/sc/check_modes_live.scd 2>&1); \
-	  echo "$$out" | grep -E "^  (pass|FAIL)|GREEN|RED"; \
-	  echo "$$out" | grep -q GREEN && \
-	out=$$(QT_QPA_PLATFORM=offscreen "$(SCLANG)" tests/sc/check_room_live.scd 2>&1); \
-	  echo "$$out" | grep -E "^  (pass|FAIL)|GREEN|RED"; \
-	  echo "$$out" | grep -q GREEN && \
-	out=$$(QT_QPA_PLATFORM=offscreen "$(SCLANG)" tests/sc/check_speakers_live.scd 2>&1); \
-	  echo "$$out" | grep -E "^  (pass|FAIL)|GREEN|RED"; \
-	  echo "$$out" | grep -q GREEN
+	$(call SCRUN,tests/sc/check_patch_live.scd)
+	$(call SCRUN,tests/sc/check_modes_live.scd)
+	$(call SCRUN,tests/sc/check_room_live.scd)
+	$(call SCRUN,tests/sc/check_source_live.scd)
+	$(call SCRUN,tests/sc/check_speakers_live.scd)
 
 $(TRI_RUN): tests/run_vectors.cpp $(CORE)
 	@mkdir -p $(BUILD)

@@ -1,10 +1,13 @@
-# ofxManifold suite on macOS arm64.
+# ofxManifold suite on macOS arm64, run by hand only (workflow_dispatch).
 #
-# Separate from kernel.yml on purpose. GitHub often has no Mac runner free and
-# cancels the job after about 25 minutes, and a cancelled job marks the whole
-# run failed though every test passed. Kept apart, kernel.yml stays red only
-# for a real fault, and a stuck Mac job fails only this workflow. A newer push
-# cancels an older Mac run, so a queue of waiting runs does not build up.
+# It does not run on push, on pull request or on a schedule. GitHub often has
+# no Mac runner free and cancels the job after about 25 minutes, and a
+# cancelled job marks the whole run failed though every test passed; and every
+# commit is already tested on a Mac before it is made. So nothing waits for a
+# Mac: when one is wanted -- before a release, or after a change that could
+# differ between platforms, as D-001 did -- run this workflow from the
+# Actions tab. A newer run cancels an older one. It is kept apart from
+# kernel.yml so that a stuck Mac job can never turn kernel red.
 #
 # HAND-WRITTEN TEXT (DECISIONS.md D-008): never load and dump it with a YAML
 # library.
@@ -12,9 +15,6 @@
 name: mac
 
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 concurrency:

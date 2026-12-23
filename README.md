@@ -1,5 +1,7 @@
 # ofxManifold
 
+[![kernel](https://github.com/leeMeredith/ofxManifold/actions/workflows/kernel.yml/badge.svg?branch=main)](https://github.com/leeMeredith/ofxManifold/actions/workflows/kernel.yml)
+
 **Continuous preset morphing for openFrameworks.**
 
 Place your presets as nodes. Drag a point between them. Get a weighted blend.
@@ -294,6 +296,9 @@ the key that changes it, the `?` page every key; the editor's headers are
 drawn the same way. With SuperCollider
 installed, `make sc` checks the patch's music in sclang and `make sc-live`
 runs it whole on your sound card for a second.
+Where the sound comes from is chosen too (3B-3c): `~manifold[\source] = \map` makes each
+output a speaker in the room; `\one` gathers the same voices at the same levels into one
+source for each playing point, placed where the point is, in whichever room is chosen.
 The protocol is `ofxManifoldPlayer/OSC.md`. It needs **`ofxManifoldPlayer`**
 (beside `src/`, copied into `addons/` like the editor's), `ofxManifoldEditor`
 for opening maps, and openFrameworks' own `ofxOsc`.
@@ -449,10 +454,10 @@ is an assertion rather than a check. Each gate runs only the suites that compile
 the file it mutates, found by asking the compiler (`tests/gate.py`): a suite
 that cannot see a file cannot catch a fault in it. The gates are a plain list,
 `tests/gates.txt`, run in six parallel CI jobs by `tests/run_gates.py`; adding
-one is adding a block of four lines. CI runs on Linux x86_64 (workflow `kernel`) and macOS arm64
-(workflow `mac`, separate so a cancelled Mac job cannot turn kernel red),
-which has twice caught floating-point differences invisible on one platform
-alone.
+one is adding a block of four lines. CI runs on Linux x86_64 on every push and pull request (workflow `kernel`). The macOS arm64
+suite (workflow `mac`) runs only when started by hand, because GitHub often has no Mac free and
+marks the run failed; every commit is already tested on a Mac before it is made. A Mac
+has twice caught floating-point differences invisible on one platform alone.
 
 `make bench` measures evaluation and validation across triangulated grids from
 16 to 10000 nodes. It gates nothing; it exists so scaling questions get answered

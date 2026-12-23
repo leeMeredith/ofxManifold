@@ -78,6 +78,24 @@ def split_fails(kernel: str, mac: str, suite: str) -> list[str]:
     return fails
 
 
+def trigger_fails(kernel: str, mac: str) -> list[str]:
+    """kernel.yml runs on every push and pull request; mac.yml only by hand."""
+    fails = []
+    kernel_on = kernel.split("\non:\n", 1)[-1].split("\njobs:", 1)[0]
+    mac_on = mac.split("\non:\n", 1)[-1].split("\nconcurrency:", 1)[0].split("\njobs:", 1)[0]
+    for need in ("push:", "pull_request:"):
+        if need not in kernel_on:
+            fails.append(f"{KERNEL} no longer runs on {need.rstrip(':')}")
+    if "workflow_dispatch:" not in mac_on:
+        fails.append(f"{MAC} cannot be run by hand (no workflow_dispatch)")
+    for banned in ("push", "pull_request", "schedule"):
+        if re.search(rf"^\s+{banned}:", mac_on, re.MULTILINE):
+            fails.append(f"{MAC} runs on {banned}; GitHub often has no Mac free and "
+                         f"a cancelled Mac run would mark the commit failed -- "
+                         f"it is for workflow_dispatch only")
+    return fails
+
+
 def shard_fails(raw):
     """
     The mutation job must run every shard. A matrix of [0, 1, 2] with a run
@@ -117,6 +135,7 @@ def main():
     for p in PATHS:
         fails += [f"{p}: {f}" for f in common_fails(raws[p])]
     fails += split_fails(raws[KERNEL], raws[MAC], raws[SUITE])
+    fails += trigger_fails(raws[KERNEL], raws[MAC])
 
     raw = raws[KERNEL]
     fails += shard_fails(raw)
@@ -162,6 +181,7 @@ def main():
 
     print("  ok  literal 'on:' trigger present in all three workflows")
     print("  ok  kernel.yml and mac.yml call suite.yml; no macOS in kernel.yml")
+    print("  ok  kernel.yml runs on push and pull request; mac.yml only by hand")
     print(f"  ok  {len(gates)} mutation gates in tests/gates.txt, every anchor "
           f"matching exactly once, every shard run")
     return 0

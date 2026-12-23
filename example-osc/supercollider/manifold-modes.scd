@@ -12,7 +12,10 @@
 //   2. Start example-osc. Move the point around: you hear the map.
 //   3. Pick one block from each group -- NOTES, SHARED OUTPUTS, SOUND,
 //      POINTS, ROOM. A choice changes only its own group, so they combine:
-//      SOMBER with NOISE BANDS, REGISTERS with CARRIER, and so on.
+//      SOMBER with NOISE BANDS, REGISTERS with CARRIER, and so on. (At the
+//      end of ROOM, THE MAP and ONE SOURCE choose where the sound comes from:
+//      each output a speaker, or one source for each point. Either works in
+//      every room.)
 //
 // Listen on headphones: the ROOM group places every output as a speaker
 // around you.
@@ -289,6 +292,33 @@ if (~manifold.isNil) { "manifold: run START first".warn } {
 (
 if (~manifold.isNil) { "manifold: run START first".warn } {
     ~manifold[\choose].("room: stereo", (room: \stereo, facing: 0, reverb: 0));
+};
+)
+
+// THE MAP (the patch's own) -- each output is a speaker in the room, as in
+// every choice above. Where the point is decides how loud each speaker is, and
+// only that.
+// Expect: moving the point, the sound passes from speaker to speaker; with the
+// point on a speaker you hear that speaker, in its place; off the regions,
+// silence. Works in every room -- the two below only change where the sound
+// comes from, not which room you are in.
+(
+if (~manifold.isNil) { "manifold: run START first".warn } {
+    ~manifold[\choose].("source: the map, a speaker for each output", (source: \map));
+};
+)
+
+// ONE SOURCE -- the same notes at the same levels, gathered into one source
+// for each playing point and placed where that point is, as a panner would.
+// Only where the sound comes from changes. A second point playing is a second
+// source.
+// Expect: the sound moves smoothly with the point, left, right, near, far,
+// above, behind, with no passing from speaker to speaker; with the point on a
+// speaker it sounds the same as THE MAP; off the regions, silence. Works in
+// every room, those added from extras too.
+(
+if (~manifold.isNil) { "manifold: run START first".warn } {
+    ~manifold[\choose].("source: one source for each playing point", (source: \one));
 };
 )
 

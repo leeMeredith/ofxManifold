@@ -15,6 +15,10 @@
 //      ATK'S ROOM. Every other choice -- notes, sound, points, the head's
 //      room -- is in manifold-modes.scd: keep it open beside this file and
 //      use both.
+//      One of those choices, at the end of ROOM there, is where the sound
+//      comes from: THE MAP (each output a speaker) or ONE SOURCE (one source
+//      for each playing point, placed where the point is). Both work in this
+//      room too: choose the ATK's room, then either one, in either order.
 //   4. Stop with cmd-period, or STOP in manifold-modes.scd.
 
 

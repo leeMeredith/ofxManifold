@@ -208,16 +208,37 @@ like a tracking bug rather than a maths bug.
 
 ## 8.1 Continuous integration
 
-`.github/workflows/kernel.yml` runs on every push and pull request.
+Three files in `.github/workflows/`.
 
-**Job `test`** — matrix over `ubuntu-latest` (x86_64) and `macos-latest`
-(arm64), `fail-fast: false` so one platform never masks the other. Steps:
+**`suite.yml`** runs the kernel suite on one runner. It is called by the other
+two and has no trigger of its own. Steps:
 
 1. record the toolchain and architecture
 2. record floating-point characteristics: `FLT_EPSILON`, the collinear doubled
    area, and whether the compiler contracted the expression into an FMA
-3. assert the committed `.vec` reproduces byte-for-byte from `make vectors`
-4. `make test`
+3. assert the committed `.vec` files reproduce byte-for-byte from `make vectors`
+4. `make headers`: every header compiles on its own
+5. `make wrapper`: the wrapper and the examples pass a syntax check
+6. `make test`
+
+**`kernel.yml`** runs on every push to `main` and on every pull request.
+
+- Job `test` calls `suite.yml` on `ubuntu-latest` (x86_64).
+- Job `mutation` (`suite-can-fail`) is a matrix of six shards,
+  `fail-fast: false` so one shard never hides another. Each runs a sixth of the
+  mutation gates in `tests/gates.txt` through `tests/run_gates.py`: the baseline
+  must be green, every gate in the shard must be caught, and the restored tree
+  must be green again (`git diff --exit-code`, `make clean`, `make test`).
+
+**`mac.yml`** calls `suite.yml` on `macos-latest` (arm64), and **runs only by
+hand** (`workflow_dispatch`, from the Actions tab): not on push, not on pull
+request, not on a schedule. GitHub often has no Mac runner free and cancels the
+job after about 25 minutes, and a cancelled job marks the whole run failed
+though every test passed; and every commit is already tested on a Mac before it
+is made. It is a separate workflow so that a stuck Mac job can never turn
+`kernel` red. Run it before a release, or after a change that could differ
+between platforms. `tests/check_workflow.py` holds both triggers: `kernel.yml`
+on push and pull request, `mac.yml` on `workflow_dispatch` alone.
 
 Step 2 exists because D-001 was a floating-point difference between platforms.
 If a future failure has that shape, the evidence is already in the log rather
@@ -228,7 +249,7 @@ regenerating. The suite would keep passing against stale expected values, which
 is the same failure as a reference that agrees with the implementation by
 construction.
 
-The workflow file's `on:` trigger is **hand-written and must stay that way**.
+Each workflow file's `on:` trigger is **hand-written and must stay that way**.
 YAML 1.1 reads the bare word `on` as a boolean, so loading the file with PyYAML
 and dumping it back rewrites the key as `true:` and GitHub rejects the whole
 workflow. `make test` runs `tests/check_workflow.py`, which asserts the literal

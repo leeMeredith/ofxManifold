@@ -80,6 +80,12 @@
 //   ~manifold[\roomSize] = [8, 8, 4]   width, depth and height, in metres --
 //                                    the levels spread from floor to ceiling,
 //                                    the listener's ears halfway up.
+//   ~manifold[\source] = \map          where the sound comes from (3B-3c): each
+//                                    output a speaker, as above; or \one: the
+//                                    same voices at the same levels gathered
+//                                    into one source for each playing point,
+//                                    placed at the point's own position. Either
+//                                    works in every room.
 //
 // An output with no place on the map is heard in the middle of the head. An
 // output fed by no level, or shared by several, is not any level's chord: a
@@ -122,6 +128,7 @@
 ~manifold[\maxPoints] = 16;       // the most points a map has (example-osc's kMaxPoints)
 ~manifold[\room] = \head;         // the room: \head or \stereo -- more plug in, below
 ~manifold[\facing] = 0;           // the listener turned to the right, degrees
+~manifold[\source] = \map;       // where the sound comes from: \map (a speaker per output) or \one (a source per point)
 ~manifold[\reverb] = 0.3;         // how much room: 0 dry
 ~manifold[\roomSize] = [8, 8, 4]; // width, depth, height in metres
 
@@ -135,7 +142,7 @@
     bright: ~manifold[\bright], points: ~manifold[\points],
     players: ~manifold[\players], carrier: ~manifold[\carrier],
     depth: ~manifold[\depth], room: ~manifold[\room], facing: ~manifold[\facing],
-    reverb: ~manifold[\reverb]);
+    reverb: ~manifold[\reverb], source: ~manifold[\source]);
 
 // Where things stand, in a line for the post window.
 ~manifold[\summary] = {
@@ -158,7 +165,9 @@
             if (~manifold[\facing] == 0) { "the front" } { "% degrees right".format(~manifold[\facing]) },
             ~manifold[\reverb])
     };
-    "notes %; sound %; points %; room %".format(notes, sound, points, room);
+    var source = if (~manifold[\source] == \one) { "one source for each playing point" }
+                 { "the map, a speaker for each output" };
+    "notes %; sound %; points %; room %; source %".format(notes, sound, points, room, source);
 };
 
 // Choose: the settings given, each by its name above, and the voices
@@ -173,9 +182,15 @@
         ~manifold[\noRoom].(settings[\room]);
         settings = settings.copy.put(\room, \head);
     };
+    // A source that is not here: said, with the two that are, and the map.
+    if (settings[\source].notNil and: { ~manifold[\sourceKinds].includes(settings[\source]).not }) {
+        ~manifold[\noSource].(settings[\source]);
+        settings = settings.copy.put(\source, \map);
+    };
     build = settings[\sound].notNil and: { settings[\sound] != ~manifold[\sound] };
     tune = [\music, \span, \fit, \quiet, \bright].any { |k| settings[k].notNil };
-    speak = settings[\room].notNil and: { settings[\room] != ~manifold[\room] };
+    speak = (settings[\room].notNil and: { settings[\room] != ~manifold[\room] })
+        or: { settings[\source].notNil and: { settings[\source] != ~manifold[\source] } };
     place = settings[\facing].notNil;
     settings.keysValuesDo { |k, v|
         if (known.includes(k)) { ~manifold[k] = v } {
@@ -189,6 +204,10 @@
             { speak } { ~manifold[\speak].(m); if (tune) { ~manifold[\tune].(m) } }
             { tune } { ~manifold[\tune].(m) }
             { place } { ~manifold[\place].(m) };
+            // Which points play changed: the sources follow, at the next burst.
+            if (~manifold[\source] == \one and: { settings[\points].notNil or: { settings[\players].notNil } }) {
+                ~manifold[\soon].(m);
+            };
         };
     };
     if (~manifold[\roomSynth].notNil) { ~manifold[\roomSynth].set(\amount, ~manifold[\reverb]) };
@@ -405,6 +424,57 @@ CmdPeriod.doOnce { ~manifold[\stopped] = true };
      air: 20000 * (0.93 ** dist),
      wet: dist / (dist + 3))
 };
+
+// ---- one source (3B-3c) ------------------------------------------------------
+// Which points play, as ~manifold[\mix] chooses them: \together all, \carrier
+// the first ~manifold[\players] by number. `pts`: Events with number:, any order.
+~manifold[\playersOf] = { |pts|
+    var sorted = pts.copy.sort { |a, b| a[\number] < b[\number] };
+    if (~manifold[\points] == \carrier) { sorted.keep(~manifold[\players].max(1)) } { sorted };
+};
+
+// Each playing point's share of every output's voice: its level there over
+// the sum of the playing points' levels there -- so the sources together
+// carry exactly what the voice plays. `players` from \playersOf, `n` outputs,
+// `last` the shares before (a Dictionary, number -> n shares, or nil): an
+// output nobody sounds on keeps them; with none, the points share it evenly.
+// A Dictionary, number -> an Array of n shares.
+~manifold[\shares] = { |players, n, last|
+    var out = Dictionary.new;
+    players.do { |p| out[p[\number]] = Array.newClear(n) };
+    n.do { |i|
+        var at = { |p| p[\levels][i] ? 0 };
+        var total = players.sum(at);
+        players.do { |p|
+            out[p[\number]][i] = if (total > 0) { at.(p) / total } {
+                ((last ? ())[p[\number]] ? [])[i] ? (1 / players.size)
+            };
+        };
+    };
+    out;
+};
+
+// Where a point's source is, from its position: (at:, pan:) -- `at` as
+// ~manifold[\speakerAt] says it, its height held between the floor and the
+// ceiling; `pan` from x as an output's is (~manifold[\voicing]). `p[\at]`
+// [x, y, z], or nil before any position: the middle of the head, pan 0.
+~manifold[\sourceAt] = { |p, heights, size|
+    var xyz = p[\at], lo = heights.minItem ? 0, hi = heights.maxItem ? 0;
+    if (xyz.isNil or: { xyz.size < 3 }) {
+        (at: ~manifold[\speakerAt].(nil, heights, size), pan: 0)
+    } {
+        (at: ~manifold[\speakerAt].((placed: true, x: xyz[0], y: xyz[1], z: xyz[2].clip(lo, hi)),
+                heights, size),
+         pan: xyz[0].linlin(0, 1, -0.9, 0.9))
+    };
+};
+
+// An angle that glides must not take the short way round the long one: from
+// +179 to -179 degrees is two degrees, not 358. `last`, the angle sent last
+// (unwrapped, nil at first); `az`, the new one, in -pi..pi. The angle to send.
+~manifold[\unwrap] = { |last, az|
+    if (last.isNil) { az } { last + (az - last).wrap(-pi, pi) };
+};
 // ---- end of room -----------------------------------------------------------
 
 // ---- rooms plug in ---------------------------------------------------------
@@ -426,6 +496,12 @@ CmdPeriod.doOnce { ~manifold[\stopped] = true };
 ~manifold[\noRoom] = { |name|
     "manifold: no room called % here -- staying with the head. The rooms here: %. Others live in supercollider/extras, each with a file to start it."
     .format(name, ~manifold[\rooms].keys.asArray.sort.join(", ")).warn;
+};
+
+~manifold[\sourceKinds] = [\map, \one];
+~manifold[\noSource] = { |name|
+    "manifold: no source called % -- staying with the map. The sources here: %."
+    .format(name, ~manifold[\sourceKinds].join(", ")).warn;
 };
 
 s.waitForBoot {
@@ -458,6 +534,12 @@ s.waitForBoot {
     SynthDef(\manifoldStereo, { |in, out = 0, pan = 0|
         Out.ar(out, Pan2.ar(In.ar(in, 1), Lag.kr(pan, 0.1)));
     }).add;
+    // One voice's share of one source (3B-3c): the voice's bus in, the
+    // source's out -- they add, so a source is its voices' sum. Made at boot
+    // with the rest, so no map ever waits for it.
+    SynthDef(\manifoldGather, { |in, out = 0, share = 0|
+        Out.ar(out, In.ar(in, 1) * Lag.kr(share, 0.02));
+    }).add;
     // A head in the room: ~manifold[\hear]'s numbers, gliding as they change.
     SynthDef(\manifoldHead, { |in, out = 0, rev, delayL = 0, delayR = 0,
                                gainL = 0.707, gainR = 0.707, shelfL = 0, shelfR = 0,
@@ -480,13 +562,15 @@ s.waitForBoot {
     }).add;
     s.sync;
 
-    // The stage (3B-3): voices first, then the speakers, then the room.
+    // The stage (3B-3): voices first, then (3B-3c) what gathers them into
+    // sources, then the speakers, then the room.
     // Anything from a run before goes first.
     (~manifold[\rooms] ? ()).do { |r| r[\free] !? { r[\free].() } };
-    [\roomSynth, \speakersGroup, \voicesGroup, \roomBus].do { |k|
+    [\roomSynth, \speakersGroup, \gatherGroup, \voicesGroup, \roomBus].do { |k|
         ~manifold[k] !? (_.free); ~manifold[k] = nil };
     ~manifold[\voicesGroup] = Group.head(s);
-    ~manifold[\speakersGroup] = Group.after(~manifold[\voicesGroup]);
+    ~manifold[\gatherGroup] = Group.after(~manifold[\voicesGroup]);
+    ~manifold[\speakersGroup] = Group.after(~manifold[\gatherGroup]);
     ~manifold[\roomBus] = Bus.audio(s, 2);
     ~manifold[\roomSynth] = Synth.after(~manifold[\speakersGroup], \manifoldRoom,
         [in: ~manifold[\roomBus], amount: ~manifold[\reverb]]);
@@ -508,6 +592,10 @@ s.waitForBoot {
         ~manifold[\noRoom].(~manifold[\room]);
         ~manifold[\room] = \head;
     };
+    if (~manifold[\sourceKinds].includes(~manifold[\source]).not) {
+        ~manifold[\noSource].(~manifold[\source]);
+        ~manifold[\source] = \map;
+    };
     ~manifold[\staged] = true;
 
     // Everything in ~manifold is read and set by key -- ~manifold[\maps],
@@ -516,12 +604,26 @@ s.waitForBoot {
     // (~manifold.count is Collection's count, not ours), and by calling a
     // function it holds with ~manifold as the first argument.
 
+    // A map's speakers let go -- whichever there are, a speaker for each
+    // output or a source for each point (3B-3c): the speaker, the gathering
+    // synths and the source's bus.
+    ~manifold[\unspeak] = { |m|
+        m[\speakers].do(_.free);
+        m[\speakers] = [];
+        (m[\sources] ? Dictionary.new).do { |src|
+            src[\gathers].do(_.free);
+            src[\speaker].free;
+            src[\bus].free;
+        };
+        m[\sources] = Dictionary.new;
+    };
+
     // Let a map go: its voices and its listeners.
     ~manifold[\drop] = { |prefix|
         var m = ~manifold[\maps][prefix];
         if (m.notNil) {
             m[\voices].do(_.free);
-            m[\speakers].do(_.free);
+            ~manifold[\unspeak].(m);
             m[\buses].do(_.free);
             m[\funcs].do(_.free);
             ~manifold[\maps].removeAt(prefix);
@@ -534,7 +636,7 @@ s.waitForBoot {
     // matches keys by identity -- the same text arriving again in a new
     // message would not find its map.
     (~manifold[\maps] ? []).do { |m|
-        m[\voices].do(_.free); m[\speakers].do(_.free); m[\buses].do(_.free);
+        m[\voices].do(_.free); ~manifold[\unspeak].(m); m[\buses].do(_.free);
         m[\funcs].do(_.free);
     };
     ~manifold[\maps] = Dictionary.new;
@@ -587,6 +689,7 @@ s.waitForBoot {
                       \bright, if (~manifold[\bright]) { mx[i][\bright] } { 1 });
             };
         };
+        if (~manifold[\source] == \one) { ~manifold[\gather].(m) };
     };
     ~manifold[\soon] = { |m|
         if (m[\due].not) {
@@ -610,6 +713,7 @@ s.waitForBoot {
         var sh = ~manifold[\shapeFor].(m);
         var room = ~manifold[\rooms][~manifold[\room]];
         vs = vs ?? { ~manifold[\voicing].(sh, m[\lowest], m[\names].size) };
+        if (~manifold[\source] == \one) { ~manifold[\gather].(m) };
         m[\speakers].do { |sp, i|
             var at = ~manifold[\speakerAt].(
                 if (sh.notNil) { sh[\outputs][i] }, if (sh.notNil) { sh[\heights] } { [0] },
@@ -617,25 +721,69 @@ s.waitForBoot {
             room[\place].(sp, vs[i][\pan], at, ~manifold[\hear].(at, ~manifold[\facing]));
         };
     };
-    // A map's speakers, one per output, for the room chosen.
+    // A map's sources (3B-3c, \source \one): one for each playing point, made
+    // by the room's own speaker and place, so every room has them. Each is
+    // its voices gathered -- each voice's bus times the point's share of it
+    // -- into a bus of its own; the room's speaker reads that. Shares and
+    // places are set here, once per burst (\apply), and when a source is made
+    // or the room, shape or facing change (\place).
+    ~manifold[\gather] = { |m|
+        var room = ~manifold[\rooms][~manifold[\room]];
+        var sh = ~manifold[\shapeFor].(m);
+        var heights = if (sh.notNil) { sh[\heights] } { [0] };
+        var players = ~manifold[\playersOf].(m[\pts].values.asArray);
+        var numbers = players.collect { |p| p[\number] };
+        var shares;
+        if (m[\voices].size > 0) {
+            shares = ~manifold[\shares].(players, m[\voices].size, m[\shares]);
+            m[\sources].keys.copy.do { |n|
+                if (numbers.includes(n).not) {
+                    var gone = m[\sources].removeAt(n);
+                    gone[\gathers].do(_.free); gone[\speaker].free; gone[\bus].free;
+                };
+            };
+            players.do { |p|
+                var n = p[\number], src = m[\sources][n], where, h;
+                if (src.isNil) {
+                    var bus = Bus.audio(s, 1);
+                    src = (bus: bus, az: nil, speaker: room[\speaker].(bus),
+                        gathers: m[\buses].collect { |b, i|
+                            Synth(\manifoldGather, [in: b, out: bus, share: shares[n][i]],
+                                ~manifold[\gatherGroup]) });
+                    m[\sources][n] = src;
+                };
+                src[\gathers].do { |g, i| g.set(\share, shares[n][i]) };
+                where = ~manifold[\sourceAt].(p, heights, ~manifold[\roomSize]);
+                h = ~manifold[\hear].(where[\at], ~manifold[\facing]);
+                src[\az] = ~manifold[\unwrap].(src[\az], h[\az]);
+                room[\place].(src[\speaker], where[\pan], where[\at], h.copy.put(\az, src[\az]));
+            };
+            m[\shares] = shares;
+        };
+    };
+    // A map's speakers, for the room and the source chosen: one per output
+    // (\map), or -- made as the points are heard -- one source per point
+    // (\one). The voices are never touched.
     ~manifold[\speak] = { |m|
         var room = ~manifold[\rooms][~manifold[\room]];
-        m[\speakers].do(_.free);
-        m[\speakers] = m[\buses].collect { |b| room[\speaker].(b) };
+        ~manifold[\unspeak].(m);
+        if (~manifold[\source] == \map) {
+            m[\speakers] = m[\buses].collect { |b| room[\speaker].(b) };
+        };
         ~manifold[\place].(m);
     };
     // A map's voices: one per output, each into a bus of its own, its
     // speaker reading it; tuned and placed.
     ~manifold[\build] = { |m|
         m[\voices].do(_.free);
-        m[\speakers].do(_.free);
+        ~manifold[\unspeak].(m);
         m[\buses].do(_.free);
+        m[\shares] = nil;
         m[\buses] = m[\names].collect { Bus.audio(s, 1) };
         m[\voices] = m[\buses].collect { |b|
             Synth(if (~manifold[\sound] == \noise) { \manifoldVoice } { \manifoldTone },
                 [out: b], ~manifold[\voicesGroup]);
         };
-        m[\speakers] = [];
         ~manifold[\speak].(m);
         ~manifold[\tune].(m);
     };
@@ -645,7 +793,7 @@ s.waitForBoot {
     ~manifold[\start] = { |prefix, port|
         var m = (prefix: prefix, port: port, app: NetAddr("127.0.0.1", port),
                  names: nil, shape: nil, shapeMsg: nil, bright: 0.5,
-                 voices: [], speakers: [], buses: [],
+                 voices: [], speakers: [], buses: [], sources: Dictionary.new, shares: nil,
                  seen: Main.elapsedTime, warned: false, due: false,
                  pts: Dictionary.new,
                  lowest: ~manifold[\lowest] + (7 * (~manifold[\count] % 4)));
@@ -680,6 +828,7 @@ s.waitForBoot {
             OSCFunc({ |msg|
                 var p = ~manifold[\point].(m, 1);
                 p[\u] = msg[4];
+                p[\at] = msg[1..3];
                 p[\bright] = ~manifold[\brightness].(m[\shape], msg[3], msg[4]);
                 m[\bright] = p[\bright];
                 ~manifold[\soon].(m);
@@ -701,6 +850,7 @@ s.waitForBoot {
              OSCFunc({ |msg|
                 var p = ~manifold[\point].(m, n);
                 p[\u] = msg[4];
+                p[\at] = msg[1..3];
                 p[\bright] = ~manifold[\brightness].(m[\shape], msg[3], msg[4]);
                 ~manifold[\soon].(m);
              }, (prefix ++ "/point/" ++ n ++ "/position").asSymbol)]

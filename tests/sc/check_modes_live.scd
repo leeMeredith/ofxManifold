@@ -31,7 +31,9 @@ var groups = (
     'SOUND': [\sound, \bright],
     'POINTS': [\points, \players, \carrier, \depth],
     'ROOM': [\room, \facing, \reverb]);
-var every = groups.values.flatten;
+// THE MAP and ONE SOURCE (3B-3c) sit at the end of ROOM and set the source alone.
+var sourceChoices = ["THE MAP (the patch's own)", "ONE SOURCE"];
+var every = groups.values.flatten ++ [\source];
 // What each choice is said to be, written again here: a block whose words
 // and settings part ways is caught.
 var meant = (
@@ -57,7 +59,9 @@ var meant = (
     'HEAD, A BIG ROOM': (room: \head, facing: 0, reverb: 0.7),
     'HEAD, FACING RIGHT': (room: \head, facing: 90, reverb: 0.3),
     'HEAD, TURNED ROUND': (room: \head, facing: 180, reverb: 0.3),
-    'STEREO (as before the room)': (room: \stereo, facing: 0, reverb: 0));
+    'STEREO (as before the room)': (room: \stereo, facing: 0, reverb: 0),
+    'THE MAP (the patch\'s own)': (source: \map),
+    'ONE SOURCE': (source: \one));
 // The blocks, as someone would select them: "(" to ")", each with its group
 // (the last "// ====" heading) and its title (the first line of the comment
 // just above it).
@@ -141,7 +145,7 @@ fork {
         ~manifold[\choose] = { |f| { |what, st| calls.add(st); f.(what, st) } }.(~manifold[\choose]);
         choices.do { |b|
             var before = settings.(), ids = m[\voices].collect(_.nodeID), call, after, got, want;
-            var own = groups[b[\group]], why = "";
+            var own = if (sourceChoices.any { |t| t == b[\title] }) { [\source] } { groups[b[\group]] }, why = "";
             calls.clear;
             if (run.(b).not) { why = "threw" };
             0.3.wait;
@@ -161,6 +165,9 @@ fork {
             { m[\speakers].any { |sp| sp.defName != (stereo: \manifoldStereo,
                 head: \manifoldHead)[~manifold[\room]] } } {
                 why = "the speakers are not the room's: %".format(m[\speakers].collect(_.defName));
+            }
+            { call[\source].notNil and: { (call[\source] == \one) != (m[\sources].size > 0 and: { m[\speakers].isEmpty }) } } {
+                why = "% sources and % speakers under source %".format(m[\sources].size, m[\speakers].size, call[\source]);
             }
             { (call[\sound].notNil and: { call[\sound] != before[\sound] })
                 != (m[\voices].collect(_.nodeID) != ids) } {

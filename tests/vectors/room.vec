@@ -3,6 +3,9 @@
 #
 # HEAR name placed x y z | heights | width depth height facing
 #     EXPECT az el dist gain delayL delayR gainL gainR shelfL shelfR notch air wet
+# SHARES name mode players n | number: levels ; ... | last number: shares ; ... | EXPECT number: shares ; ...
+# SOURCE name x y z | heights | width depth height EXPECT right ahead up inside pan
+# UNWRAP name | az az ... | EXPECT u u ...
 
 HEAR left 1 0.1 0.5 0.25 | 0 0.25 0.5 | 8 8 4 0 EXPECT -1.57079633 0 3.2 0.441941738 0 0.000655815389 0.441941738 0.221495557 0 -12 6000 15855.3353 0.516129032
 HEAR right 1 0.9 0.5 0.25 | 0 0.25 0.5 | 8 8 4 0 EXPECT 1.57079633 0 3.2 0.441941738 0.000655815389 0 0.221495557 0.441941738 -12 0 6000 15855.3353 0.516129032
@@ -42,3 +45,30 @@ HEAR octahedron_rim 1 0.8 0.5 0 | -0.5 0.5 | 8 8 4 0 EXPECT 1.57079633 0 2.4 0.5
 HEAR octahedron_top 1 0.5 0.5 0.5 | -0.5 0.5 | 8 8 4 0 EXPECT 0 1.57079633 2 0.707106781 0 0 0.707106781 0.707106781 0 0 10090.757 17298 0.4
 HEAR small_room 1 0.1 0.9 0.5 | 0 0.25 0.5 | 3 3 2.5 0 EXPECT -0.785398163 0.634850074 2.10772389 0.670967183 0 0.000299752729 0.670967183 0.452794267 0 -6.83201441 7402.85147 17163.2984 0.412654234
 HEAR long_room 1 0.5 1 0.25 | 0 0.25 0.5 | 4 30 4 0 EXPECT 0 0 15 0.0942809042 0 0 0.0942809042 0.0942809042 0 0 6000 6734.01724 0.833333333
+SHARES one_point together 1 3 | 1: 1 0.5 0 | last - | EXPECT 1: 1 1 1
+SHARES two_points together 1 3 | 1: 1 0.3 0 ; 2: 0 0.1 0.5 | last - | EXPECT 1: 1 0.75 0 ; 2: 0 0.25 1
+SHARES equal_on_a_shared_output together 1 2 | 1: 0.5 0 ; 2: 0.5 0 | last - | EXPECT 1: 0.5 0.5 ; 2: 0.5 0.5
+SHARES none_sounding_keeps_the_last together 1 2 | 1: 0 0 ; 2: 0 0 | last 1: 0.8 0.25 ; 2: 0.2 0.75 | EXPECT 1: 0.8 0.25 ; 2: 0.2 0.75
+SHARES none_sounding_no_last_even together 1 2 | 1: 0 0 ; 2: 0 0 | last - | EXPECT 1: 0.5 0.5 ; 2: 0.5 0.5
+SHARES one_silent_one_not together 1 3 | 1: 0 0 0 ; 2: 0 0.4 0 | last - | EXPECT 1: 0.5 0 0.5 ; 2: 0.5 1 0.5
+SHARES short_levels_count_as_zero together 1 3 | 1: 1 ; 2: 0 1 1 | last - | EXPECT 1: 1 0 0 ; 2: 0 1 1
+SHARES carrier_one_player carrier 1 3 | 1: 1 0.5 0 ; 2: 0.5 0.5 0.5 ; 3: 0 1 0 | last - | EXPECT 1: 1 1 1
+SHARES carrier_two_players carrier 2 3 | 1: 1 0.5 0 ; 2: 0.5 0.5 0.5 ; 3: 0 1 0.5 | last - | EXPECT 1: 0.666666667 0.5 0 ; 2: 0.333333333 0.5 1
+SHARES carrier_the_shaper_leaves_the_players_alone carrier 1 2 | 1: 0.4 0 ; 2: 0 0.9 | last - | EXPECT 1: 1 1
+SHARES carrier_keeps_last carrier 1 2 | 1: 0 0 ; 2: 1 1 | last 1: 0.6 0.4 | EXPECT 1: 0.6 0.4
+SOURCE no_position_the_middle_of_the_head none none none | 0 0.25 0.5 | 8 8 4 EXPECT 0 0 0 1 0
+SOURCE left 0.1 0.5 0.25 | 0 0.25 0.5 | 8 8 4 EXPECT -3.2 0 0 0 -0.72
+SOURCE right 0.9 0.5 0.25 | 0 0.25 0.5 | 8 8 4 EXPECT 3.2 0 0 0 0.72
+SOURCE ahead 0.5 0.9 0.25 | 0 0.25 0.5 | 8 8 4 EXPECT 0 3.2 0 0 0
+SOURCE behind 0.5 0.1 0.25 | 0 0.25 0.5 | 8 8 4 EXPECT 0 -3.2 0 0 0
+SOURCE pan_stops_at_the_edge 1.2 0.5 0.25 | 0 0.25 0.5 | 8 8 4 EXPECT 5.6 0 0 0 0.9
+SOURCE height_held_at_the_ceiling 0.5 0.5 0.9 | 0 0.25 0.5 | 8 8 4 EXPECT 0 0 2 0 0
+SOURCE height_held_at_the_floor 0.5 0.5 -0.4 | 0 0.25 0.5 | 8 8 4 EXPECT 0 0 -2 0 0
+SOURCE one_level_at_the_ears 0.2 0.8 0.7 | 0 | 8 8 4 EXPECT -2.4 2.4 0 0 -0.54
+SOURCE octahedron_rim 0.8 0.5 0 | -0.5 0.5 | 8 8 4 EXPECT 2.4 0 0 0 0.54
+SOURCE small_room 0.1 0.9 0.5 | 0 0.25 0.5 | 3 3 2.5 EXPECT -1.2 1.2 1.25 0 -0.72
+UNWRAP steady | 0.1 0.2 0.3 | EXPECT 0.1 0.2 0.3
+UNWRAP behind_going_right | 2.8 3 -3 -2.8 -2.6 | EXPECT 2.8 3 3.28318531 3.48318531 3.68318531
+UNWRAP behind_going_left | -2.8 -3 3 2.8 2.6 | EXPECT -2.8 -3 -3.28318531 -3.48318531 -3.68318531
+UNWRAP round_and_round | 1 2.5 -2 -0.5 1 2.5 -2 | EXPECT 1 2.5 4.28318531 5.78318531 7.28318531 8.78318531 10.5663706
+UNWRAP one_value | -3.1 | EXPECT -3.1

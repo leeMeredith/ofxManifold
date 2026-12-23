@@ -16,6 +16,18 @@ and elevation's sines and cosines.
 
 `gain` (3B-3b): the distance's level alone, before either ear -- what the
 ATK's room uses, its ears its own.
+
+One source (3B-3c), three more kinds of line:
+
+    SHARES name mode players n | number: l l l ; number: l l l | last number: s s ; ... | EXPECT number: s s ; ...
+    SOURCE name x y z | heights | width depth height EXPECT right ahead up inside pan
+    UNWRAP name | az az az ... | EXPECT u u u ...
+
+SHARES: each playing point's level at an output over the playing points'
+level sum there, worked out output by output; "-" for no last shares.
+SOURCE: where a point's source is; x y z all "none" before any position.
+UNWRAP: wrapped azimuths in, the continuous angle out, by the nearest turn
+(math.remainder) rather than the patch's wrap.
 """
 import math
 import os
@@ -76,6 +88,48 @@ def hear(at, facing):
             dist / (dist + 3))
 
 
+def shares(mode, players, n, pts, last):
+    """pts: {number: levels}. Playing: all, or the first `players` by number.
+    Returns {number: [share per output]}, output by output."""
+    numbers = sorted(pts)
+    playing = numbers[:max(players, 1)] if mode == "carrier" else numbers
+    out = {k: [0.0] * n for k in playing}
+    for i in range(n):
+        col = {k: (pts[k][i] if i < len(pts[k]) else 0.0) for k in playing}
+        total = sum(col.values())
+        for k in playing:
+            if total > 0:
+                out[k][i] = col[k] / total
+            elif last and k in last and i < len(last[k]):
+                out[k][i] = last[k][i]
+            else:
+                out[k][i] = 1.0 / len(playing)
+    return out
+
+
+def fmt_pts(d):
+    return " ; ".join(f"{k}: " + " ".join(f(v) for v in vs) for k, vs in sorted(d.items()))
+
+
+def source_at(xyz, heights, size):
+    """(right, ahead, up, inside, pan): the point's height held between the
+    lowest and highest level before it is placed."""
+    if xyz is None:
+        return (0.0, 0.0, 0.0, 1, 0.0)
+    x, y, z = xyz
+    z = min(max(z, min(heights)), max(heights))
+    r, a, u = speaker_at(True, x, y, z, heights, size)
+    pan = min(max(-0.9 + 1.8 * x, -0.9), 0.9)
+    return (r, a, u, 0, pan)
+
+
+def unwrap(azs):
+    out = [azs[0]]
+    for a in azs[1:]:
+        out.append(out[-1] + math.remainder(a - out[-1], 2 * math.pi))
+    return out
+
+
 def main():
     out = [
         "# ofxManifold -- the room on headphones (round 3B-3a)",
@@ -83,6 +137,9 @@ def main():
         "#",
         "# HEAR name placed x y z | heights | width depth height facing",
         "#     EXPECT az el dist gain delayL delayR gainL gainR shelfL shelfR notch air wet",
+        "# SHARES name mode players n | number: levels ; ... | last number: shares ; ... | EXPECT number: shares ; ...",
+        "# SOURCE name x y z | heights | width depth height EXPECT right ahead up inside pan",
+        "# UNWRAP name | az az ... | EXPECT u u ...",
         "",
     ]
     n = 0
@@ -139,6 +196,67 @@ def main():
     # Another room: small and low, and long.
     case("small_room", True, 0.1, 0.9, 0.5, sz=(3.0, 3.0, 2.5))
     case("long_room", True, 0.5, 1.0, 0.25, sz=(4.0, 30.0, 4.0))
+
+    # One source (3B-3c): the shares.
+    def share_case(name, mode, players, n, pts, last=None):
+        nonlocal n_vec
+        got = shares(mode, players, n, pts, last)
+        out.append(f"SHARES {name} {mode} {players} {n} | {fmt_pts(pts)} | last "
+                   + (fmt_pts(last) if last else "-") + f" | EXPECT {fmt_pts(got)}")
+        n_vec += 1
+
+    n_vec = 0
+    share_case("one_point", "together", 1, 3, {1: [1.0, 0.5, 0.0]})
+    share_case("two_points", "together", 1, 3, {1: [1.0, 0.3, 0.0], 2: [0.0, 0.1, 0.5]})
+    share_case("equal_on_a_shared_output", "together", 1, 2, {1: [0.5, 0.0], 2: [0.5, 0.0]})
+    share_case("none_sounding_keeps_the_last", "together", 1, 2, {1: [0.0, 0.0], 2: [0.0, 0.0]},
+               last={1: [0.8, 0.25], 2: [0.2, 0.75]})
+    share_case("none_sounding_no_last_even", "together", 1, 2, {1: [0.0, 0.0], 2: [0.0, 0.0]})
+    share_case("one_silent_one_not", "together", 1, 3, {1: [0.0, 0.0, 0.0], 2: [0.0, 0.4, 0.0]})
+    share_case("short_levels_count_as_zero", "together", 1, 3, {1: [1.0], 2: [0.0, 1.0, 1.0]})
+    share_case("carrier_one_player", "carrier", 1, 3,
+               {1: [1.0, 0.5, 0.0], 2: [0.5, 0.5, 0.5], 3: [0.0, 1.0, 0.0]})
+    share_case("carrier_two_players", "carrier", 2, 3,
+               {3: [0.0, 1.0, 0.5], 1: [1.0, 0.5, 0.0], 2: [0.5, 0.5, 0.5]})
+    share_case("carrier_the_shaper_leaves_the_players_alone", "carrier", 1, 2,
+               {1: [0.4, 0.0], 2: [0.0, 0.9]})
+    share_case("carrier_keeps_last", "carrier", 1, 2, {1: [0.0, 0.0], 2: [1.0, 1.0]},
+               last={1: [0.6, 0.4]})
+    n += n_vec
+
+    # Where a source is, and its pan.
+    def source_case(name, xyz, heights=room, sz=size):
+        nonlocal n
+        r = source_at(xyz, heights, sz)
+        pos = "none none none" if xyz is None else " ".join(f(v) for v in xyz)
+        out.append(f"SOURCE {name} {pos} | " + " ".join(f(v) for v in heights) + " | "
+                   + " ".join(f(v) for v in sz) + " EXPECT " + " ".join(f(v) for v in r))
+        n += 1
+
+    source_case("no_position_the_middle_of_the_head", None)
+    source_case("left", (0.1, 0.5, 0.25))
+    source_case("right", (0.9, 0.5, 0.25))
+    source_case("ahead", (0.5, 0.9, 0.25))
+    source_case("behind", (0.5, 0.1, 0.25))
+    source_case("pan_stops_at_the_edge", (1.2, 0.5, 0.25))
+    source_case("height_held_at_the_ceiling", (0.5, 0.5, 0.9))
+    source_case("height_held_at_the_floor", (0.5, 0.5, -0.4))
+    source_case("one_level_at_the_ears", (0.2, 0.8, 0.7), heights=(0.0,))
+    source_case("octahedron_rim", (0.8, 0.5, 0.0), heights=octa)
+    source_case("small_room", (0.1, 0.9, 0.5), sz=(3.0, 3.0, 2.5))
+
+    # An angle that passes behind the listener.
+    def unwrap_case(name, azs):
+        nonlocal n
+        out.append(f"UNWRAP {name} | " + " ".join(f(a) for a in azs) + " | EXPECT "
+                   + " ".join(f(u) for u in unwrap(azs)))
+        n += 1
+
+    unwrap_case("steady", [0.1, 0.2, 0.3])
+    unwrap_case("behind_going_right", [2.8, 3.0, -3.0, -2.8, -2.6])
+    unwrap_case("behind_going_left", [-2.8, -3.0, 3.0, 2.8, 2.6])
+    unwrap_case("round_and_round", [1.0, 2.5, -2.0, -0.5, 1.0, 2.5, -2.0])
+    unwrap_case("one_value", [-3.1])
 
     with open(OUT, "w") as fh:
         fh.write("\n".join(out) + "\n")

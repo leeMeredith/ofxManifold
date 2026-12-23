@@ -4070,3 +4070,32 @@ the point across it. Naming (Z) and level numbers (N, T) have their own
 parts. 3B-6a-3: the map draws "left: kick" for a fader named by hand.
 Next: 3B-3c, one sound source against the map, then near and far in the
 rooms, then the Tonnetz experiment.
+
+### 3B-3c done, 2026-12-23
+
+One sound source against the map. `~manifold[\source]` is \map (each output a
+speaker, as before) or \one: for each playing point -- all of them in
+\together, the first \players in \carrier -- a source made by the chosen room's
+own `speaker` and `place`, so every room has it, the ATK's too, and the rooms'
+interface did not change. Each voice's bus is shared among the sources: a point's
+share of an output is its level there over the playing points' sum there, the
+last shares kept when the sum is 0, gliding as the voices do (one fixed
+\manifoldGather, added at boot, one synth per voice and point, in a group
+between the voices and the speakers). A source is where its /position says,
+height held between floor and ceiling, the middle of the head before one; set
+once per burst. The angle the room is given is unwrapped by the patch, so a
+source passing behind does not sweep round the front; the rooms are untouched.
+Changing between \map and \one rebuilds speakers and sources only. A source that
+is not one warns, names the two, and stays with \map (as \noRoom does), in the
+file's own line and in \choose. manifold-modes.scd: THE MAP and ONE SOURCE at the
+end of ROOM; both said to work in every room, in the ATK's modes file too.
+Tests: sc 133 (was 106; shares, source place and pan, unwrap against
+reference_room.py), sc-live 174 (was 114; a new check_source_live.scd of 58, and
+two choices in the modes file). Five hand-broken faults, each caught. Part B:
+mac.yml runs only by hand (workflow_dispatch), check_workflow.py holds both
+triggers, WORKFLOW.md 8.1 describes kernel.yml, suite.yml and mac.yml as they
+are; the kernel badge is under the README's title. Makefile: sc and sc-live
+no longer set QT_QPA_PLATFORM=offscreen on a Mac (its Qt has only cocoa and the
+app quit at once, silently), and show the last 15 lines when sclang prints
+neither GREEN nor RED. Next: near and far in the rooms (the reverb and
+distance settings), then the Tonnetz experiment.
