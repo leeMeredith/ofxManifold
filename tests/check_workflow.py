@@ -30,7 +30,52 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from run_gates import Malformed, read_gates  # noqa: E402
 
-PATH = ".github/workflows/kernel.yml"
+KERNEL = ".github/workflows/kernel.yml"
+MAC = ".github/workflows/mac.yml"
+SUITE = ".github/workflows/suite.yml"
+PATHS = (KERNEL, MAC, SUITE)
+SUITE_CALL = "uses: ./.github/workflows/suite.yml"
+# What suite.yml must still run; these moved out of kernel.yml, and a suite
+# that stopped running them would stay green.
+SUITE_RUNS = ("make headers", "make wrapper", "make test", "make vectors",
+              "diff -u /tmp/committed_$v.vec tests/vectors/$v.vec")
+
+
+def common_fails(raw: str) -> list[str]:
+    """Checks every workflow file must pass."""
+    fails = []
+    # The only reliable trigger test: the literal characters at column zero.
+    if "\non:\n" not in raw:
+        fails.append("no literal top-level 'on:' key -- a YAML round trip has "
+                     "probably rewritten it as 'true:'")
+    if "\ntrue:\n" in raw:
+        fails.append("a literal 'true:' key is present; GitHub will reject the "
+                     "workflow outright")
+
+    for key in ("name:", "jobs:"):
+        if f"\n{key}" not in raw:
+            fails.append(f"no top-level '{key}'")
+
+    # Tabs are not legal YAML indentation and the error GitHub gives is opaque.
+    for n, line in enumerate(raw.split("\n"), 1):
+        if line.startswith("\t") or (line.strip() and "\t" in line[:len(line) - len(line.lstrip())]):
+            fails.append(f"tab used for indentation on line {n}")
+    return fails
+
+
+def split_fails(kernel: str, mac: str, suite: str) -> list[str]:
+    """The Mac job lives apart from kernel.yml; both call the one suite."""
+    fails = []
+    if re.search(r"macos", kernel, re.IGNORECASE):
+        fails.append(f"{KERNEL} names a macOS runner; the Mac job belongs in "
+                     f"{MAC} so a cancelled Mac job cannot turn kernel red")
+    for path, raw in ((KERNEL, kernel), (MAC, mac)):
+        if SUITE_CALL not in raw:
+            fails.append(f"{path} does not call {SUITE}")
+    for need in SUITE_RUNS:
+        if need not in suite:
+            fails.append(f"{SUITE} no longer runs: {need}")
+    return fails
 
 
 def shard_fails(raw):
@@ -61,30 +106,19 @@ def shard_fails(raw):
 
 
 def main():
-    if not os.path.exists(PATH):
-        print(f"  FAIL: {PATH} does not exist")
+    missing = [p for p in PATHS if not os.path.exists(p)]
+    for p in missing:
+        print(f"  FAIL: {p} does not exist")
+    if missing:
         return 1
 
-    raw = open(PATH).read()
+    raws = {p: open(p).read() for p in PATHS}
     fails = []
+    for p in PATHS:
+        fails += [f"{p}: {f}" for f in common_fails(raws[p])]
+    fails += split_fails(raws[KERNEL], raws[MAC], raws[SUITE])
 
-    # The only reliable trigger test: the literal characters at column zero.
-    if "\non:\n" not in raw:
-        fails.append("no literal top-level 'on:' key -- a YAML round trip has "
-                     "probably rewritten it as 'true:'")
-    if "\ntrue:\n" in raw:
-        fails.append("a literal 'true:' key is present; GitHub will reject the "
-                     "workflow outright")
-
-    for key in ("name:", "jobs:"):
-        if f"\n{key}" not in raw:
-            fails.append(f"no top-level '{key}'")
-
-    # Tabs are not legal YAML indentation and the error GitHub gives is opaque.
-    for n, line in enumerate(raw.split("\n"), 1):
-        if line.startswith("\t") or (line.strip() and "\t" in line[:len(line) - len(line.lstrip())]):
-            fails.append(f"tab used for indentation on line {n}")
-
+    raw = raws[KERNEL]
     fails += shard_fails(raw)
 
     # Every gate must name a file that exists, or the gate silently cannot run.
@@ -126,7 +160,8 @@ def main():
     if fails:
         return 1
 
-    print("  ok  literal 'on:' trigger present")
+    print("  ok  literal 'on:' trigger present in all three workflows")
+    print("  ok  kernel.yml and mac.yml call suite.yml; no macOS in kernel.yml")
     print(f"  ok  {len(gates)} mutation gates in tests/gates.txt, every anchor "
           f"matching exactly once, every shard run")
     return 0

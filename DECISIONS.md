@@ -1950,3 +1950,30 @@ re-derives owners the editor had set by hand).
 **Pattern.** A recorded fact is written only when it cannot be recomputed;
 what can be recomputed stays unwritten, so the format changes only for the maps
 that need it.
+
+---
+
+## D-026 — The Mac build is a workflow of its own
+
+**Date:** 2026-12-22
+**Status:** CI reorganised; not yet seen running on GitHub
+**Files:** `.github/workflows/kernel.yml`, `mac.yml`, `suite.yml`, `tests/check_workflow.py`
+
+**What happened.** GitHub often had no Mac runner free and cancelled the job
+after about 25 minutes, and the whole kernel run was marked failed though every
+test passed. A red kernel has to mean a real fault.
+
+**What changed.** The steps of the old `test` job moved, unchanged, to
+`suite.yml`, a reusable workflow taking one input, `os`. `kernel.yml` calls it
+with `ubuntu-latest` (job `linux-x86_64`); `mac.yml` calls it with
+`macos-latest` (job `macos-arm64`), with concurrency group `mac` so a newer push
+cancels an older Mac run. Triggers are the same in both. The mutation job is
+unchanged. All three files stay hand-written (D-008).
+
+**Guard.** `tests/check_workflow.py` checks all three files as it checked
+kernel.yml, and also that kernel.yml names no macOS runner, that kernel.yml and
+mac.yml both call suite.yml, and that suite.yml still runs `make headers`,
+`make wrapper`, `make test` and the vector comparison.
+
+**Cost.** The macOS result is no longer part of the kernel run; it is its own
+check, to be read beside it.

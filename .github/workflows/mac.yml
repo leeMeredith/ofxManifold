@@ -1,0 +1,29 @@
+# ofxManifold suite on macOS arm64.
+#
+# Separate from kernel.yml on purpose. GitHub often has no Mac runner free and
+# cancels the job after about 25 minutes, and a cancelled job marks the whole
+# run failed though every test passed. Kept apart, kernel.yml stays red only
+# for a real fault, and a stuck Mac job fails only this workflow. A newer push
+# cancels an older Mac run, so a queue of waiting runs does not build up.
+#
+# HAND-WRITTEN TEXT (DECISIONS.md D-008): never load and dump it with a YAML
+# library.
+
+name: mac
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: mac
+  cancel-in-progress: true
+
+jobs:
+  macos-arm64:
+    name: macos-arm64
+    uses: ./.github/workflows/suite.yml
+    with:
+      os: macos-latest
