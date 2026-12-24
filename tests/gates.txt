@@ -4131,6 +4131,11 @@ find:         for (std::size_t k = 0; k < lv.linkCount(w.node); ++k) {\n        
 replace:         for (std::size_t k = 0; k < (lv.linkCount(w.node) ? 1u : 0u); ++k) {\n            const Link& l = lv.link(w.node, k);
 nl: yes
 
+gate: Received: only one of the shell's three rings drawn
+file: ofxManifoldEditor/src/views/ofxManifoldEditorLevelView.cpp
+find:                 drawRing3D(c, radius, ey, ez);      // upright, across the other
+replace:                 
+
 gate: Received: the ring drawn when nothing is received
 file: ofxManifoldEditor/src/views/ofxManifoldEditorMapView.cpp
 find:         for (const Receipt& rc : got.receipts) {

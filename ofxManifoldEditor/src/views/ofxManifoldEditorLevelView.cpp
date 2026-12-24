@@ -17,6 +17,21 @@ float worldSize(const ofRectangle& area) {
     return std::min(area.getWidth(), area.getHeight()) * 0.9f;
 }
 
+// One closed circle of 48 short straight segments about c, in the plane
+// spanned by the unit vectors u and v.
+void drawRing3D(const glm::vec3& c, float radius,
+                const glm::vec3& u, const glm::vec3& v) {
+    const int kSegments = 48;
+    const float step = 6.2831853f / float(kSegments);
+    glm::vec3 prev = c + u * radius;
+    for (int i = 1; i <= kSegments; ++i) {
+        const float a = step * float(i);
+        const glm::vec3 next = c + (u * std::cos(a) + v * std::sin(a)) * radius;
+        ofDrawLine(prev, next);
+        prev = next;
+    }
+}
+
 } // namespace
 
 void aimLevelView(ofEasyCam& cam, const ofRectangle& area) {
@@ -108,7 +123,9 @@ void drawLevelView(const Scene& s, ofEasyCam& cam, const ofRectangle& area) {
 
     // What nodes receive from other nodes (3B-7a): an open pale-blue shell
     // outside the node's own glow, its area grown by the amount received as
-    // the glow's is by the weight. Behind the nodes.
+    // the glow's is by the weight. Behind the nodes. Three rings at right
+    // angles -- one flat in the level's plane, two upright -- not a wire
+    // sphere, so the glow inside stays in view (3B-7a2).
     if (heard.inside) {
         const Evaluation3D e3 = lv.evaluate(heard, s.listeningZ);
         const Received got = receivedFrom(model.map3d(), e3.weights);
@@ -118,7 +135,6 @@ void drawLevelView(const Scene& s, ofEasyCam& cam, const ofRectangle& area) {
             ofPushStyle();
             ofNoFill();
             ofSetLineWidth(1.0f);
-            ofSetColor(190, 230, 255, 200);
             for (const Receipt& rc : got.receipts) {
                 if (!(rc.amount > 0.0f) || rc.node >= m.nodeCount()) continue;
                 float own = 0.0f;           // the glow just drawn there
@@ -126,8 +142,14 @@ void drawLevelView(const Scene& s, ofEasyCam& cam, const ofRectangle& area) {
                     if (w.node == rc.node && w.level == rc.level
                         && w.weight > 0.0f) own += w.weight;
                 }
-                ofDrawSphere(nodeAt(rc.level, rc.node),
-                             std::sqrt(r * r + K * own + K * rc.amount));
+                const glm::vec3 c = nodeAt(rc.level, rc.node);
+                const float radius = std::sqrt(r * r + K * own + K * rc.amount);
+                const glm::vec3 ex(1.0f, 0.0f, 0.0f), ey(0.0f, 1.0f, 0.0f),
+                                ez(0.0f, 0.0f, 1.0f);
+                ofSetColor(190, 230, 255, 200);
+                drawRing3D(c, radius, ex, ez);      // flat, in the level's plane
+                drawRing3D(c, radius, ex, ey);      // upright
+                drawRing3D(c, radius, ey, ez);      // upright, across the other
             }
             ofPopStyle();
         }

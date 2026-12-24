@@ -4118,3 +4118,17 @@ only: no sound, file or binding changes. Tests: editor vectors 152 scripts (was
 owner record, each case checked to add up to the whole weight heard; the
 drawlog checks (rings and shells for the point at C, none at A or on the
 octahedron); five gates, each caught.
+
+### 3B-7a2 done, 2026-12-24
+
+Lee's request after seeing 3B-7a on screen: the pale-blue wire sphere had too
+many lines and hid the green glow inside it. In the 3D view a node's received
+amount is now three well-spaced rings, not a sphere: full circles of 48 solid
+line segments, all of the same radius as before, centred on the node, one flat
+in the level's plane and two upright, at right angles to each other. Colour,
+alpha, line width, the amount and the drawing order are unchanged; the flat
+map's dashed ring is untouched. One helper (drawRing3D) in LevelView.cpp.
+Tests: check_drawlog.py now wants a shell to be the colour set and exactly 144
+3D segments, no spheres, every end the same distance from the node's centre,
+the three circles flat and at right angles; one new gate (only one of the three
+rings drawn), caught. No vector or other expected result changed.

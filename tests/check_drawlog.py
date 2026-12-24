@@ -137,8 +137,9 @@ for name, want in LABELS:
 
 
 # 3B-7a: what a node receives from others. A dashed ring is the colour
-# 190 230 255 set and then 24 line segments; a shell is that colour set and
-# then spheres, up to the style being popped. Counted per frame.
+# 190 230 255 set and then 24 line segments; a shell (3B-7a2) is that colour
+# set and then exactly 144 3D segments (three circles of 48), no spheres, up
+# to the next colour or the style being popped. Counted per frame.
 PALE = ["color", "190.000", "230.000", "255.000", "200.000"]
 
 
@@ -147,19 +148,65 @@ def received_marks(lines):
     for i, l in enumerate(lines):
         if l.split() != PALE:
             continue
-        segs = spheres = 0
+        segs = segs3 = spheres = 0
+        ends = []
         for m in lines[i + 1:]:
-            w = m.split()[:1]
-            if w == ["pop"]:
+            w = m.split()
+            if w[:1] in (["pop"], ["color"]):
                 break
-            segs += w == ["line"]
-            spheres += w == ["sphere"]
+            segs += w[:1] == ["line"]
+            spheres += w[:1] == ["sphere"]
+            if w[:1] == ["line3"]:
+                segs3 += 1
+                ends.append([float(x) for x in w[1:7]])
         if segs:
             if segs != 24:
                 problems.append(f"a received ring has {segs} dashes, not 24")
             rings += 1
-        shells += spheres
+        if spheres:
+            problems.append(f"a received shell is {spheres} spheres, not rings")
+        if segs3:
+            if segs3 != 144:
+                problems.append(f"a received shell has {segs3} segments, not 144")
+            else:
+                check_shell(ends)
+            shells += 1
     return rings, shells
+
+
+def check_shell(ends):
+    """One shell: every end the same distance from the node, the three circles
+    in three planes at right angles."""
+    pts = [e[0:3] for e in ends] + [e[3:6] for e in ends]
+    c = [sum(p[k] for p in pts) / len(pts) for k in range(3)]
+
+    def sub(a, b):
+        return [a[k] - b[k] for k in range(3)]
+
+    def dot(a, b):
+        return sum(a[k] * b[k] for k in range(3))
+
+    def cross(a, b):
+        return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
+                a[0] * b[1] - a[1] * b[0]]
+
+    dist = [dot(sub(p, c), sub(p, c)) ** 0.5 for p in pts]
+    if max(dist) - min(dist) > 1e-3 * max(dist):
+        problems.append(f"a received shell is not round: {min(dist)} to {max(dist)}")
+    normals = []
+    for k in range(3):
+        ring = ends[48 * k:48 * (k + 1)]
+        a, b = sub(ring[0][0:3], c), sub(ring[12][0:3], c)
+        n = cross(a, b)
+        norm = dot(n, n) ** 0.5
+        normals.append([x / norm for x in n])
+        for e in ring:
+            if abs(dot(sub(e[0:3], c), normals[k])) > 1e-3 * max(dist):
+                problems.append("a received shell's circle is not flat")
+                break
+    for i, j in ((0, 1), (0, 2), (1, 2)):
+        if abs(dot(normals[i], normals[j])) > 1e-4:
+            problems.append("a received shell's circles are not at right angles")
 
 
 def expect_received(name, rings, shells):
