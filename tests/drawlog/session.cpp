@@ -473,6 +473,43 @@ int main() {
         frame("an ordinary fader: the map draws the node's name alone");
     }
 
+    // 3B-7a: what a node receives from others. Appended, so every frame
+    // above is as it was. A fresh editor on the example map: the point at C,
+    // which feeds the outputs of left and right; then the 3D view; then a
+    // map of nodes feeding only their own outputs (the octahedron), where
+    // nothing is received.
+    {
+        drawlog() += "==== frame " + std::to_string(frameNo++) + ": received: a fresh editor starts\n";
+        ofApp fresh;
+        app = &fresh;
+        fresh.setup();
+        cmdKey('e');                    // setup may reopen the last session's map
+        fresh.keyPressed(' ');
+        // a pixel inside the corner: the vertex itself rounds to outside the region
+        fresh.mousePressed(sx(0.90f) - 1, sy(0.65f) + 1, 0);
+        fresh.mouseDragged(sx(0.90f) - 1, sy(0.65f) + 1, 0);
+        frame("received: the point at C -- left and right ringed, dashed");
+        fresh.mouseReleased(sx(0.90f) - 1, sy(0.65f) + 1, 0);
+        fresh.keyReleased(' ');
+        cmdKey('3');
+        frame("received: the point at C in the 3D view -- left and right in a shell");
+        fresh.keyPressed(' ');
+        fresh.mousePressed(sx(0.65f), sy(0.35f), 0);
+        fresh.mouseDragged(sx(0.65f), sy(0.35f), 0);
+        frame("received: the point at A, bound to nothing -- nothing ringed");
+        fresh.mouseReleased(sx(0.65f), sy(0.35f), 0);
+        fresh.keyReleased(' ');
+        hold(OF_KEY_SHIFT);
+        cmdKey('e');
+        release(OF_KEY_SHIFT);
+        fresh.keyPressed(' ');
+        fresh.mousePressed(sx(0.50f), sy(0.50f), 0);
+        fresh.mouseDragged(sx(0.50f), sy(0.50f), 0);
+        frame("received: the octahedron, every node feeding its own output -- nothing ringed");
+        fresh.mouseReleased(sx(0.50f), sy(0.50f), 0);
+        fresh.keyReleased(' ');
+    }
+
     std::fwrite(drawlog().data(), 1, drawlog().size(), stdout);
     return 0;
 }

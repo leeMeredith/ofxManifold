@@ -4099,3 +4099,22 @@ no longer set QT_QPA_PLATFORM=offscreen on a Mac (its Qt has only cocoa and the
 app quit at once, silently), and show the last 15 lines when sclang prints
 neither GREEN nor RED. Next: near and far in the rooms (the reverb and
 distance settings), then the Tonnetz experiment.
+
+### 3B-7a done, 2026-12-24
+
+Lee's request of 2026-12-24; it goes before near and far in the rooms. A node
+that is heard and feeds ANOTHER node's output makes the node that owns that
+output grow a glow of its own: a pale-blue (190, 230, 255) open shell in the 3D
+view and a dashed ring on the flat map, outside the node's own glow or halo,
+area in proportion to the amount received. One pure function, receivedFrom()
+in src/mapping/ofxManifoldReceived.h, with no openFrameworks: for each heard
+node and each output it feeds, weight x that link's share of all its links
+(silence in the divisor, before trim), to the output's recorded owner on the
+owner's level, or the sender's level when the owner has none; not silence, not
+an output no node owns, not the sender's own output on its own level, not
+passed on, not derived outputs. Worked out every frame, stored nowhere. Drawing
+only: no sound, file or binding changes. Tests: editor vectors 152 scripts (was
+143), a RECEIVED kind the reference works out on its own from its links and
+owner record, each case checked to add up to the whole weight heard; the
+drawlog checks (rings and shells for the point at C, none at A or on the
+octahedron); five gates, each caught.

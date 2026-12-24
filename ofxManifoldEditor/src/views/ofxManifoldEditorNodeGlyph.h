@@ -25,6 +25,9 @@ void drawHalo(const Scene& s, NodeID id, float weight);
 // The same sizes as outlines only, in the second listening point's colour
 // (3B-6e): the point that is not chosen shows where it is heard without
 // competing with the chosen point's filled halos.
+// A dashed ring outside the halo: what the node receives from other nodes.
+void drawReceivedRing(const Scene& s, NodeID id, float ownWeight, float amount);
+
 void drawHaloOutline(const Scene& s, NodeID id, float weight, ofColor colour);
 
 } // namespace editor

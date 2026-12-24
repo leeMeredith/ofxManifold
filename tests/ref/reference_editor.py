@@ -209,6 +209,41 @@ class Editor:
             return None
         return {(names[i], k): v for (i, k), v in w.items() if abs(v) > 1e-6}
 
+    def received(self, w):
+        """3B-7a, worked out from the reference's own links and owner record,
+        by name: what each node receives from the others, given the nodes
+        heard as {(node, level index): weight}. Returns ({(node, level):
+        amount}, own, unowned, silence, heard). The amounts a node's weight
+        shares out are its link weights over ALL its link weights, silence
+        included. The weights are given, not worked out from a point: the
+        geometry is the kernel's, checked by WEIGH.
+        """
+        got, own, unowned, silence, heard = {}, 0.0, 0.0, 0.0, 0.0
+        for (nm, k), v in w.items():
+            if v <= 0:
+                continue
+            heard += v
+            links = self.levels[k]["links"].get(nm, [])
+            total = sum(l[2] for l in links)
+            if total <= 0:
+                silence += v             # bound to nothing: nothing to divide
+                continue
+            for kind, out, lw in links:
+                a = v * lw / total
+                if kind == "sil":
+                    silence += a
+                    continue
+                owner, lvl = self.rec.get(out, (None, None))
+                if owner is None:
+                    unowned += a
+                    continue
+                at = k if lvl is None else lvl
+                if owner == nm and at == k:
+                    own += a
+                    continue
+                got[(owner, at)] = got.get((owner, at), 0.0) + a
+        return got, own, unowned, silence, heard
+
     def new_empty(self):
         self.nodes = []          # [name, (x, y)] in id order
         self.regions = []        # [tuple of names] in id order, ring order
@@ -2953,6 +2988,20 @@ class Script:
             + ("OUTSIDE" if w is None else " ".join(
                 f"{n}@{k} {fmt(v)}" for (n, k), v in sorted(w.items()))))
 
+    def receive(self, heard):
+        """3B-7a: what each node receives from the others, given the nodes
+        heard as (name, level from 1, weight). Levels from 1 in the line."""
+        w = {(n, k - 1): v for n, k, v in heard}
+        got, own, unowned, silence, total = self.ed.received(w)
+        assert abs(sum(got.values()) + own + unowned + silence - total) < 1e-6
+        self.out.append(
+            "RECEIVED " + " ".join(f"{n}@{k}={fmt(v)}" for n, k, v in heard)
+            + " EXPECT "
+            + (" ".join(f"{n}@{k + 1} {fmt(v)}"
+                        for (n, k), v in sorted(got.items())) or "-")
+            + f" OWN {fmt(own)} NOOWNER {fmt(unowned)} SILENCE {fmt(silence)}"
+            + f" HEARD {fmt(total)}")
+
     def places(self):
         """3B-2b: each output's place, as the shape message says it."""
         self.out.append("PLACES EXPECT " + " ".join(
@@ -3767,6 +3816,7 @@ def build():
     build_curves(out)
     build_own(out)
     build_owners(out)
+    build_received(out)
     build_renumber(out)
     build_cells(out)
     return out
@@ -5331,6 +5381,116 @@ def build_owners(out):
     t.do("undo")
     t.do("silence")
     t.do("clear")
+    t.end()
+
+
+def build_received(out):
+    out.append("#" + "-" * 68)
+    out.append("# ROUND 3B-7a: WHAT A NODE RECEIVES FROM OTHERS")
+    out.append("#")
+    out.append("# RECEIVED lists the nodes heard as node@level=weight (levels from")
+    out.append("# 1), then node@level amount for every node that receives, then")
+    out.append("# where the rest went: OWN (its own output, same level), NOOWNER")
+    out.append("# (outputs no node owns), SILENCE (silence links, nodes bound to")
+    out.append("# nothing). Those four and what is received add up to HEARD.")
+    out.append("#" + "-" * 68)
+
+    t = Script(out, "received_example",
+               "3B-7a: the example map. Point at C: left and right receive; "
+               "at O the four outputs' nodes; at B half is silent; at A, "
+               "bound to nothing, nothing is received; between C and O and "
+               "between B and C")
+    t.do("example")
+    for heard in ([("C", 1, 1.0)], [("O", 1, 1.0)], [("B", 1, 1.0)],
+                  [("A", 1, 1.0)], [("C", 1, 0.5), ("O", 1, 0.5)],
+                  [("B", 1, 0.25), ("C", 1, 0.5), ("D", 1, 0.25)]):
+        t.receive(heard)
+    t.end()
+
+    def three(t):
+        t.do("place", (0.2, 0.2)); t.do("place", (0.8, 0.2))
+        t.do("place", (0.5, 0.8))
+
+    t = Script(out, "received_own_only",
+               "3B-7a: every node feeds only its own output: nothing is "
+               "received, at a node or between them")
+    three(t)
+    for heard in ([("n0", 1, 1.0)], [("n0", 1, 0.5), ("n1", 1, 0.5)]):
+        t.receive(heard)
+    t.end()
+
+    t = Script(out, "received_two_senders",
+               "3B-7a: n0 and n1 both feed n2's output: n2 receives from "
+               "both, in one sum")
+    three(t)
+    t.select("n0", "n1"); t.do("pick", "n2"); t.do("bind")
+    for heard in ([("n0", 1, 1.0)], [("n0", 1, 0.5), ("n1", 1, 0.5)],
+                  [("n0", 1, 0.25), ("n1", 1, 0.25), ("n2", 1, 0.5)]):
+        t.receive(heard)
+    t.end()
+
+    t = Script(out, "received_levels",
+               "3B-7a: two levels. n1 on level 2 feeds n0's output, which "
+               "belongs to n0 on level 1: n0@1 receives, whichever level n1 "
+               "is heard on; heard on both, n1@1 feeds only its own")
+    three(t)
+    t.do("newlevel", 1)
+    t.do("golevel", 1)
+    t.select("n1"); t.do("pick", "n0"); t.do("bind")
+    for heard in ([("n1", 2, 1.0)], [("n1", 1, 0.5), ("n1", 2, 0.5)],
+                  [("n1", 1, 1.0)]):
+        t.receive(heard)
+    t.end()
+
+    t = Script(out, "received_own_other_level",
+               "3B-7a: n0 on level 2 feeds n0's own output of level 1: that "
+               "is another level, so n0@1 receives it")
+    three(t)
+    t.do("newlevel", 1)
+    t.do("golevel", 1)
+    t.select("n0"); t.do("pick", "n0"); t.do("bind")
+    for heard in ([("n0", 2, 1.0)], [("n0", 1, 0.5), ("n0", 2, 0.5)]):
+        t.receive(heard)
+    t.end()
+
+    t = Script(out, "received_made_with_o",
+               "3B-7a: an output made with o belongs to no node: what n0 "
+               "sends to it is counted in NOOWNER")
+    three(t)
+    t.select("n0"); t.do("newoutput"); t.do("bind")
+    t.receive([("n0", 1, 1.0)])
+    t.end()
+
+    t = Script(out, "received_hand_named",
+               "3B-7a: n1's output renamed by hand to kick keeps its owner: "
+               "n0 feeding kick makes n1 receive")
+    three(t)
+    t.do("renameoutput", "n1", "kick", 0)
+    t.select("n0"); t.do("pick", "kick"); t.do("bind")
+    t.receive([("n0", 1, 1.0)])
+    t.end()
+
+    t = Script(out, "received_owner_no_level",
+               "3B-7a: level 2 goes while n1 on level 1 still feeds n0-2: "
+               "that output keeps its owner n0 with no level, and what n1 "
+               "sends lands on n1's own level")
+    three(t)
+    t.do("newlevel", 1)
+    t.do("golevel", 0)
+    t.select("n1"); t.do("pick", "n0-2"); t.do("bind")
+    t.do("golevel", 1)
+    t.do("removelevel")
+    t.owners()
+    t.receive([("n1", 1, 1.0)])
+    t.end()
+
+    t = Script(out, "received_no_links",
+               "3B-7a: a node bound to nothing: nothing received, its weight "
+               "counted as silence, no division by a sum of 0")
+    three(t)
+    t.select("n0"); t.do("silence")
+    for heard in ([("n0", 1, 1.0)], [("n0", 1, 0.5), ("n1", 1, 0.5)]):
+        t.receive(heard)
     t.end()
 
 

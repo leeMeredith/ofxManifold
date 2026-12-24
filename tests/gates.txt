@@ -4107,3 +4107,32 @@ gate: drawNode draws the output's name alone
 file: ofxManifoldEditor/src/views/ofxManifoldEditorNodeGlyph.cpp
 find: text(model.levelLabel(id),
 replace: text(own == InvalidTarget ? n.name : mapping.targetName(own),
+
+# ---- round 3B-7a: what a node receives from other nodes ----
+
+gate: Received: the sender's own output counted as received
+file: src/mapping/ofxManifoldReceived.h
+find: if (*o.node == w.node && at == w.level) {
+replace: if (false) {
+
+gate: Received: silence counted as an output
+file: src/mapping/ofxManifoldReceived.h
+find: if (l.kind == DestKind::Silence) {
+replace: if (false) {
+
+gate: Received: the sender's level used, not the owner's
+file: src/mapping/ofxManifoldReceived.h
+find: ? *o.level : w.level;
+replace: ? w.level : w.level;
+
+gate: Received: only a node's first link counted
+file: src/mapping/ofxManifoldReceived.h
+find:         for (std::size_t k = 0; k < lv.linkCount(w.node); ++k) {\n            const Link& l = lv.link(w.node, k);
+replace:         for (std::size_t k = 0; k < (lv.linkCount(w.node) ? 1u : 0u); ++k) {\n            const Link& l = lv.link(w.node, k);
+nl: yes
+
+gate: Received: the ring drawn when nothing is received
+file: ofxManifoldEditor/src/views/ofxManifoldEditorMapView.cpp
+find:         for (const Receipt& rc : got.receipts) {
+replace:         if (got.receipts.empty()) for (const auto& wn : evaluation.weights) drawReceivedRing(s, wn.id, wn.weight, 0.05f);\n        for (const Receipt& rc : got.receipts) {
+nl: yes

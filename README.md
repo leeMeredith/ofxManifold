@@ -332,7 +332,10 @@ listening point at the mouse, or takes it away: both show on the map, and the
 faders, the values line and the level shown follow the one you moved last, so
 you can compare two places; it is never saved), and the chart along the bottom
 shows every output, and silence, live, while a halo on each node shows its share -- green where it
-reaches an output, grey where it goes to silence. With auto-output on (the
+reaches an output, grey where it goes to silence. A node that is heard and
+feeds ANOTHER node's output makes that node grow a dashed pale-blue ring outside
+its halo, for what it receives (3B-7a); a map where every node feeds only its
+own output is drawn as before. With auto-output on (the
 default, `p` to toggle), each new node gets its own output; `O` removes the
 current one. Free, square, triangular and polar grids, all rotatable; hold alt
 for a free-hand drag. Drag a corner of the quad across its opposite edge and the
@@ -390,7 +393,8 @@ auditioning, ↑ and ↓ move the listening point up and down through the levels
 and past them, so you hear one level crossfade into the next. ⌘3 opens a 3D
 view beside the map, for looking only: drag in it to turn it. Every level's
 nodes are in it, and the ones being heard glow as the listening point moves
-among them. With it open, the level keys sit beneath it and the rest of the
+among them; a node that receives from others, as above, has an open pale-blue
+shell outside its glow. With it open, the level keys sit beneath it and the rest of the
 keys stay beside. Levels may touch but never cross: ↑ and ↓ on a node (y, h) bring it
 onto the level next to it, not past it, so a closed shape -- a bottom and a
 top meeting at a rim -- is two levels; ⇧⌘E opens an octahedron made so.
@@ -448,7 +452,7 @@ Vectors are classed by where their authority comes from:
 | `CROSS` | an independent implementation | the two disagree |
 | `SPEC` | a rule we invented | we are inconsistent with ourselves |
 
-1575 vectors across seventeen suites, 2206 hand-written checks of renaming and renumbering in an eighteenth (`make test-names`, which includes a property test of the renumbering over 600 generated maps), plus 765 mutation gates that introduce known
+1584 vectors across seventeen suites, 2206 hand-written checks of renaming and renumbering in an eighteenth (`make test-names`, which includes a property test of the renumbering over 600 generated maps), plus 770 mutation gates that introduce known
 faults and require each to be caught — because a suite that has never gone red
 is an assertion rather than a check. Each gate runs only the suites that compile
 the file it mutates, found by asking the compiler (`tests/gate.py`): a suite

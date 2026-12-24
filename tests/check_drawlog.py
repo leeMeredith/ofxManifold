@@ -135,9 +135,54 @@ for name, want in LABELS:
     elif want not in items(name):
         problems.append(f"{name}: the map should draw {want!r} ({items(name)})")
 
+
+# 3B-7a: what a node receives from others. A dashed ring is the colour
+# 190 230 255 set and then 24 line segments; a shell is that colour set and
+# then spheres, up to the style being popped. Counted per frame.
+PALE = ["color", "190.000", "230.000", "255.000", "200.000"]
+
+
+def received_marks(lines):
+    rings, shells = 0, 0
+    for i, l in enumerate(lines):
+        if l.split() != PALE:
+            continue
+        segs = spheres = 0
+        for m in lines[i + 1:]:
+            w = m.split()[:1]
+            if w == ["pop"]:
+                break
+            segs += w == ["line"]
+            spheres += w == ["sphere"]
+        if segs:
+            if segs != 24:
+                problems.append(f"a received ring has {segs} dashes, not 24")
+            rings += 1
+        shells += spheres
+    return rings, shells
+
+
+def expect_received(name, rings, shells):
+    if name not in F:
+        problems.append("frame missing: " + name)
+        return
+    got = received_marks(F[name])
+    if got != (rings, shells):
+        problems.append(f"{name}: {got[0]} rings and {got[1]} shells, "
+                        f"expected {rings} and {shells}")
+
+
+# The point is a pixel inside C's corner, so D and B are heard a little and
+# rear is ringed faintly beside left and right (C: left and right in full).
+expect_received("received: the point at C -- left and right ringed, dashed", 3, 0)
+expect_received("received: the point at C in the 3D view -- left and right in a shell", 3, 3)
+expect_received("received: the point at A, bound to nothing -- nothing ringed", 0, 0)
+expect_received("received: the octahedron, every node feeding its own output -- nothing ringed", 0, 0)
+
 if problems:
     for p in problems:
         print("check_drawlog:", p)
     sys.exit(1)
 print("check_drawlog: two points both drawn, one point none")
 print("check_drawlog: Z renames; the outside warning only once names may be relied on")
+print("check_drawlog: what a node receives: dashed rings and shells where others feed it, none where nodes feed only themselves")

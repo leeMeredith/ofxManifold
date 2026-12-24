@@ -5496,6 +5496,231 @@ STATE N n0@0.2,0.2 | R  | O n0:0:1 n0-2:1:1 n0-1:2:1 | L n0>n0:1 | D  | C n0 | S
 ENDEDIT
 
 #--------------------------------------------------------------------
+# ROUND 3B-7a: WHAT A NODE RECEIVES FROM OTHERS
+#
+# RECEIVED lists the nodes heard as node@level=weight (levels from
+# 1), then node@level amount for every node that receives, then
+# where the rest went: OWN (its own output, same level), NOOWNER
+# (outputs no node owns), SILENCE (silence links, nodes bound to
+# nothing). Those four and what is received add up to HEARD.
+#--------------------------------------------------------------------
+# 3B-7a: the example map. Point at C: left and right receive; at O the four outputs' nodes; at B half is silent; at A, bound to nothing, nothing is received; between C and O and between B and C
+EDIT received_example ANALYTIC
+GRID FREE
+DO example
+EXPECT 1 0 ""
+STATE N O@0.3,0.5 front@0.3,0.8 right@0.5,0.5 rear@0.3,0.2 left@0.1,0.5 A@0.65,0.35 B@0.9,0.35 C@0.9,0.65 D@0.65,0.65 | R O,front,right O,right,rear O,rear,left O,left,front A,B,C,D | O front:0:1 left:1:1 right:2:1 rear:3:1 | L O>front:1 O>left:1 O>right:1 O>rear:1 front>front:1 right>right:1 rear>rear:1 left>left:1 B>right:1 B>~:1 C>left:1 C>right:1 D>rear:1 D>~:0.333333 | D sub:4:front,O | C front | S front | A 1
+RECEIVED C@1=1 EXPECT left@1 0.5 right@1 0.5 OWN 0 NOOWNER 0 SILENCE 0 HEARD 1
+RECEIVED O@1=1 EXPECT front@1 0.25 left@1 0.25 rear@1 0.25 right@1 0.25 OWN 0 NOOWNER 0 SILENCE 0 HEARD 1
+RECEIVED B@1=1 EXPECT right@1 0.5 OWN 0 NOOWNER 0 SILENCE 0.5 HEARD 1
+RECEIVED A@1=1 EXPECT - OWN 0 NOOWNER 0 SILENCE 1 HEARD 1
+RECEIVED C@1=0.5 O@1=0.5 EXPECT front@1 0.125 left@1 0.375 rear@1 0.125 right@1 0.375 OWN 0 NOOWNER 0 SILENCE 0 HEARD 1
+RECEIVED B@1=0.25 C@1=0.5 D@1=0.25 EXPECT left@1 0.25 rear@1 0.1875 right@1 0.375 OWN 0 NOOWNER 0 SILENCE 0.1875 HEARD 1
+ENDEDIT
+
+# 3B-7a: every node feeds only its own output: nothing is received, at a node or between them
+EDIT received_own_only ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO place 0.5 0.8
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+RECEIVED n0@1=1 EXPECT - OWN 1 NOOWNER 0 SILENCE 0 HEARD 1
+RECEIVED n0@1=0.5 n1@1=0.5 EXPECT - OWN 1 NOOWNER 0 SILENCE 0 HEARD 1
+ENDEDIT
+
+# 3B-7a: n0 and n1 both feed n2's output: n2 receives from both, in one sum
+EDIT received_two_senders ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO place 0.5 0.8
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+SEL only n0
+SEL toggle n1
+DO pick n2
+EXPECT 0 0 "current output: n2"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n2 | S n2 | A 1
+DO bind
+EXPECT 1 0 "bound 2 to n2"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n0>n2:1 n1>n1:1 n1>n2:1 n2>n2:1 | D  | C n2 | S n2 | A 1
+RECEIVED n0@1=1 EXPECT n2@1 0.5 OWN 0.5 NOOWNER 0 SILENCE 0 HEARD 1
+RECEIVED n0@1=0.5 n1@1=0.5 EXPECT n2@1 0.5 OWN 0.5 NOOWNER 0 SILENCE 0 HEARD 1
+RECEIVED n0@1=0.25 n1@1=0.25 n2@1=0.5 EXPECT n2@1 0.25 OWN 0.75 NOOWNER 0 SILENCE 0 HEARD 1
+ENDEDIT
+
+# 3B-7a: two levels. n1 on level 2 feeds n0's output, which belongs to n0 on level 1: n0@1 receives, whichever level n1 is heard on; heard on both, n1@1 feeds only its own
+EDIT received_levels ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO place 0.5 0.8
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+DO newlevel 1
+EXPECT 1 0 "new level 2 of 2, at 0.25, with 3 outputs of its own"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n0-2:3:1 n1-2:4:1 n2-2:5:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+DO golevel 1
+EXPECT 0 0 "level 2 of 2, at 0.25"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n0-2:3:1 n1-2:4:1 n2-2:5:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+SEL only n1
+DO pick n0
+EXPECT 0 0 "current output: n0"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n0-2:3:1 n1-2:4:1 n2-2:5:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+DO bind
+EXPECT 1 0 "bound 1 to n0"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n0-2:3:1 n1-2:4:1 n2-2:5:1 | L n0>n0-2:1 n1>n1-2:1 n1>n0:1 n2>n2-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n1>n0:1 n2>n2-2:1
+RECEIVED n1@2=1 EXPECT n0@1 0.5 OWN 0.5 NOOWNER 0 SILENCE 0 HEARD 1
+RECEIVED n1@1=0.5 n1@2=0.5 EXPECT n0@1 0.25 OWN 0.75 NOOWNER 0 SILENCE 0 HEARD 1
+RECEIVED n1@1=1 EXPECT - OWN 1 NOOWNER 0 SILENCE 0 HEARD 1
+ENDEDIT
+
+# 3B-7a: n0 on level 2 feeds n0's own output of level 1: that is another level, so n0@1 receives it
+EDIT received_own_other_level ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO place 0.5 0.8
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+DO newlevel 1
+EXPECT 1 0 "new level 2 of 2, at 0.25, with 3 outputs of its own"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n0-2:3:1 n1-2:4:1 n2-2:5:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+DO golevel 1
+EXPECT 0 0 "level 2 of 2, at 0.25"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n0-2:3:1 n1-2:4:1 n2-2:5:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+SEL only n0
+DO pick n0
+EXPECT 0 0 "current output: n0"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n0-2:3:1 n1-2:4:1 n2-2:5:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+DO bind
+EXPECT 1 0 "bound 1 to n0"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n0-2:3:1 n1-2:4:1 n2-2:5:1 | L n0>n0-2:1 n0>n0:1 n1>n1-2:1 n2>n2-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n0>n0:1 n1>n1-2:1 n2>n2-2:1
+RECEIVED n0@2=1 EXPECT n0@1 0.5 OWN 0.5 NOOWNER 0 SILENCE 0 HEARD 1
+RECEIVED n0@1=0.5 n0@2=0.5 EXPECT n0@1 0.25 OWN 0.75 NOOWNER 0 SILENCE 0 HEARD 1
+ENDEDIT
+
+# 3B-7a: an output made with o belongs to no node: what n0 sends to it is counted in NOOWNER
+EDIT received_made_with_o ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO place 0.5 0.8
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+SEL only n0
+DO newoutput
+EXPECT 1 0 "new output out3 on channel 3 -- select nodes and press b"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 out3:3:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C out3 | S out3 | A 1
+DO bind
+EXPECT 1 0 "bound 1 to out3"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 out3:3:1 | L n0>n0:1 n0>out3:1 n1>n1:1 n2>n2:1 | D  | C out3 | S out3 | A 1
+RECEIVED n0@1=1 EXPECT - OWN 0.5 NOOWNER 0.5 SILENCE 0 HEARD 1
+ENDEDIT
+
+# 3B-7a: n1's output renamed by hand to kick keeps its owner: n0 feeding kick makes n1 receive
+EDIT received_hand_named ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO place 0.5 0.8
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+DO renameoutput n1 kick 0
+EXPECT 1 0 "fader n1 is now kick"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 kick:1:1 n2:2:1 | L n0>n0:1 n1>kick:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+SEL only n0
+DO pick kick
+EXPECT 0 0 "current output: kick"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 kick:1:1 n2:2:1 | L n0>n0:1 n1>kick:1 n2>n2:1 | D  | C kick | S kick | A 1
+DO bind
+EXPECT 1 0 "bound 1 to kick"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 kick:1:1 n2:2:1 | L n0>n0:1 n0>kick:1 n1>kick:1 n2>n2:1 | D  | C kick | S kick | A 1
+RECEIVED n0@1=1 EXPECT n1@1 0.5 OWN 0.5 NOOWNER 0 SILENCE 0 HEARD 1
+ENDEDIT
+
+# 3B-7a: level 2 goes while n1 on level 1 still feeds n0-2: that output keeps its owner n0 with no level, and what n1 sends lands on n1's own level
+EDIT received_owner_no_level ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO place 0.5 0.8
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+DO newlevel 1
+EXPECT 1 0 "new level 2 of 2, at 0.25, with 3 outputs of its own"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n0-2:3:1 n1-2:4:1 n2-2:5:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 | D  | C n0 | S n0 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+DO golevel 0
+EXPECT 0 0 "level 1 of 2, at 0"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n0-2:3:1 n1-2:4:1 n2-2:5:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1 | V 0 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+SEL only n1
+DO pick n0-2
+EXPECT 0 0 "current output: n0-2"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n0-2:3:1 n1-2:4:1 n2-2:5:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0-2 | S n0-2 | A 1 | V 0 | Z0 0 K n0>n0:1 n1>n1:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+DO bind
+EXPECT 1 0 "bound 1 to n0-2"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n0-2:3:1 n1-2:4:1 n2-2:5:1 | L n0>n0:1 n1>n1:1 n1>n0-2:1 n2>n2:1 | D  | C n0-2 | S n0-2 | A 1 | V 0 | Z0 0 K n0>n0:1 n1>n1:1 n1>n0-2:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+DO golevel 1
+EXPECT 0 0 "level 2 of 2, at 0.25"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n0-2:3:1 n1-2:4:1 n2-2:5:1 | L n0>n0-2:1 n1>n1-2:1 n2>n2-2:1 | D  | C n0-2 | S n0-2 | A 1 | V 1 | Z0 0 K n0>n0:1 n1>n1:1 n1>n0-2:1 n2>n2:1 | Z1 0.25 K n0>n0-2:1 n1>n1-2:1 n2>n2-2:1
+DO removelevel
+EXPECT 1 0 "removed level 2 and 2 outputs; now on level 1 of 1"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 n0-2:3:1 | L n0>n0:1 n1>n1:1 n1>n0-2:1 n2>n2:1 | D  | C n0-2 | S n0-2 | A 1
+OWNERS EXPECT n0>n0@1 n1>n1@1 n2>n2@1 n0-2>n0@-
+RECEIVED n1@1=1 EXPECT n0@1 0.5 OWN 0.5 NOOWNER 0 SILENCE 0 HEARD 1
+ENDEDIT
+
+# 3B-7a: a node bound to nothing: nothing received, its weight counted as silence, no division by a sum of 0
+EDIT received_no_links ANALYTIC
+GRID FREE
+DO place 0.2 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 | R  | O n0:0:1 | L n0>n0:1 | D  | C n0 | S n0 | A 1
+DO place 0.8 0.2
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 | R  | O n0:0:1 n1:1:1 | L n0>n0:1 n1>n1:1 | D  | C n0 | S n0 | A 1
+DO place 0.5 0.8
+EXPECT 1 0 ""
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n0>n0:1 n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+SEL only n0
+DO silence
+EXPECT 1 0 "n0 now silent -- c gives back its own output"
+STATE N n0@0.2,0.2 n1@0.8,0.2 n2@0.5,0.8 | R  | O n0:0:1 n1:1:1 n2:2:1 | L n1>n1:1 n2>n2:1 | D  | C n0 | S n0 | A 1
+RECEIVED n0@1=1 EXPECT - OWN 0 NOOWNER 0 SILENCE 1 HEARD 1
+RECEIVED n0@1=0.5 n1@1=0.5 EXPECT - OWN 0.5 NOOWNER 0 SILENCE 0.5 HEARD 1
+ENDEDIT
+
+#--------------------------------------------------------------------
 # ROUND 3B-6a-2: LEVEL NUMBERS IN NAMES. The reference works out its
 # own renames (Editor.level_renames); newlevelnamed, removelevelnamed
 # and renumber take 0 for names nobody can rely on yet, 1 for names

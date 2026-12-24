@@ -164,6 +164,33 @@ void drawHalo(const Scene& s, NodeID id, float weight) {
     ofPopStyle();
 }
 
+// What a node RECEIVES from other nodes (3B-7a): a dashed ring in pale blue,
+// outside its own halo by the same rule -- area in proportion, K as drawHalo's
+// -- so the ring never overlaps the halo. `ownWeight` is the weight drawHalo
+// is given for this node (0 when it has none); `amount` is what it receives.
+void drawReceivedRing(const Scene& s, NodeID id, float ownWeight, float amount) {
+    const Manifold2D& manifold = s.plan ? *s.plan : s.model->manifold();
+    if (!(amount > 0.0f) || id >= manifold.nodeCount()) return;
+    const glm::vec2 p = s.renderer->toScreen(manifold.node(id).position);
+    const float r = nodeRadius(manifold, id);
+    const float K = (r + 30.0f) * (r + 30.0f) - r * r;   // as drawHalo
+    const float own = ownWeight > 0.0f ? ownWeight : 0.0f;
+    const float radius = std::sqrt(r * r + K * own + K * amount);
+
+    const int kDashes = 24;                 // dash and gap alternate
+    const float step = 6.2831853f / float(2 * kDashes);
+    ofPushStyle();
+    ofNoFill();
+    ofSetLineWidth(1.5f);
+    ofSetColor(190, 230, 255, 200);
+    for (int i = 0; i < kDashes; ++i) {
+        const float a = step * float(2 * i), b = step * float(2 * i + 1);
+        ofDrawLine(p.x + radius * std::cos(a), p.y + radius * std::sin(a),
+                   p.x + radius * std::cos(b), p.y + radius * std::sin(b));
+    }
+    ofPopStyle();
+}
+
 void drawHaloOutline(const Scene& s, NodeID id, float weight, ofColor colour) {
     const Model&      model    = *s.model;
     const Manifold2D& manifold = s.plan ? *s.plan : model.manifold();

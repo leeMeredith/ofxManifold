@@ -412,6 +412,22 @@ void drawMap(const Scene& s, const GridLook& look, const MapOverlay& o) {
     }
     for (const auto& wn : evaluation.weights) drawHalo(s, wn.id, wn.weight);
 
+    // What nodes receive from other nodes (3B-7a), on the level shown: a
+    // dashed ring outside the halo just drawn. Worked out each frame.
+    if (evaluation.inside) {
+        const Evaluation3D e3 = model.map3d().levels().evaluate(
+            evaluation, s.listeningZ);
+        const Received got = receivedFrom(model.map3d(), e3.weights);
+        for (const Receipt& rc : got.receipts) {
+            if (rc.level != model.currentLevel()) continue;
+            float flat = 0.0f;
+            for (const auto& wn : evaluation.weights) {
+                if (wn.id == rc.node) flat += wn.weight;
+            }
+            drawReceivedRing(s, rc.node, flat, rc.amount);
+        }
+    }
+
     // Link lines, under the nodes: how the selected nodes connect to others.
     drawLinks(s);
     for (std::size_t i = 0; i < manifold.nodeCount(); ++i) {

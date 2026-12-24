@@ -35,6 +35,7 @@
 #include "mapping/ofxManifoldRig.h"
 #include "mapping/ofxManifoldMap3D.h"
 #include "mapping/ofxManifoldOwners.h"
+#include "mapping/ofxManifoldReceived.h"
 
 #include "io/ofxManifoldJSON.h"
 #include "io/ofxManifoldSerialize.h"

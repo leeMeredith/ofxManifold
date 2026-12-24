@@ -14,6 +14,7 @@
 #include "ofxManifoldEditorKeys.h"
 #include "ofxManifoldEditorListening.h"
 #include "io/ofxManifoldSerialize.h"
+#include "mapping/ofxManifoldReceived.h"
 
 #include <filesystem>
 
@@ -823,6 +824,45 @@ int main(int argc, char** argv) {
                 }
             }
 
+        } else if (kind == "RECEIVED") {
+            // Round 3B-7a: what each node receives from others, given the
+            // nodes heard as node@level=weight (level from 1).
+            std::vector<LevelWeight> heard;
+            std::string tok;
+            while (in >> tok && tok != "EXPECT") {
+                const std::size_t eq = tok.find('='), at = tok.rfind('@', eq);
+                heard.push_back(LevelWeight{
+                    md.manifold().findNode(tok.substr(0, at)),
+                    LevelID(std::stoul(tok.substr(at + 1, eq - at - 1)) - 1),
+                    std::stof(tok.substr(eq + 1))});
+            }
+            std::string want;
+            while (in >> tok) want += (want.empty() ? "" : " ") + tok;
+            const Received r = receivedFrom(md.map3d(), heard);
+            std::map<std::pair<std::string, LevelID>, float> by;
+            float sum = r.own + r.unowned + r.silence;
+            for (const Receipt& rc : r.receipts) {
+                by[{md.manifold().node(rc.node).name, rc.level}] += rc.amount;
+                sum += rc.amount;
+            }
+            std::string got;
+            for (const auto& kv : by) {
+                got += (got.empty() ? "" : " ") + kv.first.first + "@"
+                     + std::to_string(kv.first.second + 1) + " " + num(kv.second);
+            }
+            got += std::string(got.empty() ? "-" : "") + " OWN " + num(r.own)
+                 + " NOOWNER " + num(r.unowned) + " SILENCE " + num(r.silence)
+                 + " HEARD " + num(r.heard);
+            if (ok && !sameState(want, got)) {
+                ok = false;
+                why << "RECEIVED after step " << step << ":\n      want "
+                    << want << "\n      got  " << got;
+            }
+            if (ok && std::fabs(sum - r.heard) > 1e-5f) {
+                ok = false;
+                why << "RECEIVED after step " << step << ": the parts add to "
+                    << sum << ", not the " << r.heard << " heard";
+            }
         } else if (kind == "OWNERS") {
             // Round 3B-6i-1: each output's recorded owner, output>node@level
             // (level from 1), "-" for none, "@-" for a node with no level.

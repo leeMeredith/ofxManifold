@@ -106,6 +106,33 @@ void drawLevelView(const Scene& s, ofEasyCam& cam, const ofRectangle& area) {
         }
     }
 
+    // What nodes receive from other nodes (3B-7a): an open pale-blue shell
+    // outside the node's own glow, its area grown by the amount received as
+    // the glow's is by the weight. Behind the nodes.
+    if (heard.inside) {
+        const Evaluation3D e3 = lv.evaluate(heard, s.listeningZ);
+        const Received got = receivedFrom(model.map3d(), e3.weights);
+        const float r = S * 0.008f;
+        const float K = (S * 0.06f) * (S * 0.06f) - r * r;
+        if (!got.receipts.empty()) {
+            ofPushStyle();
+            ofNoFill();
+            ofSetLineWidth(1.0f);
+            ofSetColor(190, 230, 255, 200);
+            for (const Receipt& rc : got.receipts) {
+                if (!(rc.amount > 0.0f) || rc.node >= m.nodeCount()) continue;
+                float own = 0.0f;           // the glow just drawn there
+                for (const LevelWeight& w : e3.weights) {
+                    if (w.node == rc.node && w.level == rc.level
+                        && w.weight > 0.0f) own += w.weight;
+                }
+                ofDrawSphere(nodeAt(rc.level, rc.node),
+                             std::sqrt(r * r + K * own + K * rc.amount));
+            }
+            ofPopStyle();
+        }
+    }
+
     // The nodes of EVERY level: each level is a copy of the floor plan, so
     // each has its own nodes. The current level's brighter and larger, its
     // selected ones in the selection's yellow.
